@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Instagram Reels Control",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Full video playback controls for Instagram Reels: seek bar, volume control, playback speed, Picture-in-Picture, auto-scroll, and hotkeys.",
   "permissions": [
     "downloads",
