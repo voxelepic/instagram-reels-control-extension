@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "public/content.js",
     "public/content.css",
+    "public/page-bridge.js",
     "next-env.d.ts",
   ]),
 ]);

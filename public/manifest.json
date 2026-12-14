@@ -4,8 +4,9 @@
   "version": "1.0.1",
   "description": "Full video playback controls for Instagram Reels: seek bar, volume control, playback speed, Picture-in-Picture, auto-scroll, and hotkeys.",
   "permissions": [
-    "storage",
-    "scripting"
+    "downloads",
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
     "https://*.instagram.com/*"
@@ -30,6 +31,16 @@
     "128": "icons/icon128.png"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://*.instagram.com/*"
+      ],
+      "js": [
+        "page-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
     {
       "matches": [
         "https://*.instagram.com/*"

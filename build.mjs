@@ -13,7 +13,15 @@ try {
     target: ['chrome100'],
     minify: false,
   });
-  console.log('Content script built successfully.');
+  esbuild.buildSync({
+    entryPoints: ['src/content/page-bridge.ts'],
+    bundle: true,
+    outfile: 'public/page-bridge.js',
+    format: 'iife',
+    target: ['chrome100'],
+    minify: false,
+  });
+  console.log('Content script and page bridge built successfully.');
 
   console.log('Building Tailwind CSS...');
   execFileSync(

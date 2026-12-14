@@ -7,7 +7,7 @@ const manifestPath = path.join(outputDirectory, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 
 assert.equal(manifest.manifest_version, 3, "manifest must use MV3");
-assert.deepEqual(manifest.permissions.sort(), ["scripting", "storage"]);
+assert.deepEqual(manifest.permissions.sort(), ["downloads", "scripting", "storage"]);
 assert.deepEqual(manifest.host_permissions, ["https://*.instagram.com/*"]);
 assert.deepEqual(manifest.web_accessible_resources, [{
   resources: ["fonts/Tiny5-Regular.ttf"],
@@ -22,7 +22,10 @@ assert.doesNotMatch(manifest.content_security_policy.extension_pages, /unsafe-in
 const requiredFiles = [
   manifest.action.default_popup,
   manifest.background.service_worker,
-  ...manifest.content_scripts.flatMap((script) => [...script.js, ...script.css]),
+  ...manifest.content_scripts.flatMap((script) => [
+    ...(script.js ?? []),
+    ...(script.css ?? []),
+  ]),
   ...manifest.web_accessible_resources.flatMap((resource) => resource.resources),
   ...Object.values(manifest.icons),
 ];

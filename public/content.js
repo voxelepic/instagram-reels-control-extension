@@ -21743,7 +21743,117 @@
     const remainder = Math.floor(seconds % 60);
     return `${minutes}:${remainder.toString().padStart(2, "0")}`;
   }
-  function HUD({ video, settings: settings2, actions }) {
+  function downloadLabel(state) {
+    switch (state.status) {
+      case "loading":
+        return "Downloading Reel...";
+      case "success":
+        return "Reel downloaded";
+      case "error":
+        return state.error ? `Download failed: ${state.error}` : "Download failed";
+      default:
+        return "Download active Reel";
+    }
+  }
+  function DownloadIcon({ status }) {
+    if (status === "loading") {
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "svg",
+        {
+          className: "reels-download-icon is-spinning",
+          viewBox: "0 0 16 16",
+          fill: "none",
+          "aria-hidden": "true",
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "circle",
+              {
+                cx: "8",
+                cy: "8",
+                r: "5.5",
+                stroke: "currentColor",
+                strokeWidth: "1.75",
+                strokeOpacity: "0.28"
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "path",
+              {
+                d: "M13.5 8a5.5 5.5 0 0 0-5.5-5.5",
+                stroke: "currentColor",
+                strokeWidth: "1.75",
+                strokeLinecap: "round"
+              }
+            )
+          ]
+        }
+      );
+    }
+    if (status === "success") {
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "svg",
+        {
+          className: "reels-download-icon",
+          viewBox: "0 0 16 16",
+          fill: "none",
+          "aria-hidden": "true",
+          children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "path",
+            {
+              d: "M3.25 8.5 6.5 11.75 12.75 4.5",
+              stroke: "currentColor",
+              strokeWidth: "1.8",
+              strokeLinecap: "round",
+              strokeLinejoin: "round"
+            }
+          )
+        }
+      );
+    }
+    if (status === "error") {
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
+        "svg",
+        {
+          className: "reels-download-icon",
+          viewBox: "0 0 16 16",
+          fill: "none",
+          "aria-hidden": "true",
+          children: [
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", { cx: "8", cy: "8", r: "6", stroke: "currentColor", strokeWidth: "1.6" }),
+            /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+              "path",
+              {
+                d: "M8 4.8v3.9M8 11.2h.01",
+                stroke: "currentColor",
+                strokeWidth: "1.8",
+                strokeLinecap: "round"
+              }
+            )
+          ]
+        }
+      );
+    }
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      "svg",
+      {
+        className: "reels-download-icon",
+        viewBox: "0 0 16 16",
+        fill: "none",
+        "aria-hidden": "true",
+        children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          "path",
+          {
+            d: "M8 2.5v7.5m0 0 3-3m-3 3-3-3M3.25 13h9.5",
+            stroke: "currentColor",
+            strokeWidth: "1.7",
+            strokeLinecap: "round",
+            strokeLinejoin: "round"
+          }
+        )
+      }
+    );
+  }
+  function HUD({ video, settings: settings2, actions, downloadState }) {
     const [currentTime, setCurrentTime] = (0, import_react.useState)(() => video.currentTime || 0);
     const [duration, setDuration] = (0, import_react.useState)(() => finiteDuration(video));
     const [isSeeking, setIsSeeking] = (0, import_react.useState)(false);
@@ -21816,6 +21926,8 @@
       window.addEventListener("pointerup", stopScrubbing, true);
       window.addEventListener("pointercancel", stopScrubbing, true);
     };
+    const label = downloadLabel(downloadState);
+    const isDownloading = downloadState.status === "loading";
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
       "div",
       {
@@ -21843,10 +21955,841 @@
               ]
             }
           ),
-          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "reels-time", children: formatTime(duration) })
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "reels-time", children: formatTime(duration) }),
+          /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "reels-download-btn",
+              "data-download-state": downloadState.status,
+              disabled: isDownloading,
+              "aria-busy": isDownloading,
+              "aria-label": label,
+              title: label,
+              onPointerDown: (event) => {
+                event.stopPropagation();
+              },
+              onDoubleClick: (event) => {
+                event.stopPropagation();
+              },
+              onClick: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                actions.downloadReel();
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DownloadIcon, { status: downloadState.status })
+            }
+          )
         ] })
       }
     );
+  }
+
+  // src/shared/reel-download.ts
+  var ALLOWED_MEDIA_HOST_SUFFIXES = [
+    "cdninstagram.com",
+    "fbcdn.net",
+    "instagram.com"
+  ];
+  var ALLOWED_PAGE_HOST_SUFFIXES = ["instagram.com"];
+  var RESERVED_SHORTCODES = /* @__PURE__ */ new Set([
+    "audio",
+    "comments",
+    "explore",
+    "feed",
+    "liked_by",
+    "reels",
+    "stories"
+  ]);
+  var WINDOWS_RESERVED_NAMES = /* @__PURE__ */ new Set([
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    "com1",
+    "com2",
+    "com3",
+    "com4",
+    "com5",
+    "com6",
+    "com7",
+    "com8",
+    "com9",
+    "lpt1",
+    "lpt2",
+    "lpt3",
+    "lpt4",
+    "lpt5",
+    "lpt6",
+    "lpt7",
+    "lpt8",
+    "lpt9"
+  ]);
+  var IG_SHORTCODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  function isIpLiteralHostname(hostname) {
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) return true;
+    if (hostname.includes(":") || hostname.startsWith("[") && hostname.endsWith("]")) {
+      return true;
+    }
+    return false;
+  }
+  function matchesDomainSuffix(hostname, allowedSuffixes) {
+    const normalized = hostname.toLowerCase().replace(/\.+$/, "");
+    if (!normalized || isIpLiteralHostname(normalized)) return false;
+    return allowedSuffixes.some(
+      (suffix) => normalized === suffix || normalized.endsWith(`.${suffix}`)
+    );
+  }
+  function isAllowedInstagramMediaUrl(value) {
+    if (typeof value !== "string" || value.length === 0 || value.length > 4096) {
+      return false;
+    }
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol !== "https:") return false;
+      if (parsed.username !== "" || parsed.password !== "") return false;
+      return matchesDomainSuffix(parsed.hostname, ALLOWED_MEDIA_HOST_SUFFIXES);
+    } catch {
+      return false;
+    }
+  }
+  function isAllowedInstagramPageUrl(value) {
+    if (typeof value !== "string" || value.length === 0 || value.length > 4096) {
+      return false;
+    }
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol !== "https:") return false;
+      if (parsed.username !== "" || parsed.password !== "") return false;
+      return matchesDomainSuffix(parsed.hostname, ALLOWED_PAGE_HOST_SUFFIXES);
+    } catch {
+      return false;
+    }
+  }
+  function extractShortcodeFromPath(pathname) {
+    if (typeof pathname !== "string") return null;
+    const match = pathname.match(
+      /(?:^|\/)(?:reels?|p|tv)\/([A-Za-z0-9_-]{4,64})(?:\/|$)/
+    );
+    if (!match) return null;
+    const candidate = match[1];
+    if (RESERVED_SHORTCODES.has(candidate.toLowerCase())) return null;
+    return candidate;
+  }
+  function shortcodeToMediaId(shortcode) {
+    if (typeof shortcode !== "string" || !/^[A-Za-z0-9_-]{4,64}$/.test(shortcode)) {
+      return null;
+    }
+    const normalized = shortcode.length > 28 ? shortcode.slice(0, -28) : shortcode;
+    let id = BigInt(0);
+    for (let i = 0; i < normalized.length; i += 1) {
+      const index = IG_SHORTCODE_ALPHABET.indexOf(normalized[i]);
+      if (index < 0) return null;
+      id = id * BigInt(64) + BigInt(index);
+    }
+    return id > BigInt(0) ? id.toString(10) : null;
+  }
+  function extractPosterIdentity(posterUrl) {
+    if (typeof posterUrl !== "string" || !posterUrl || posterUrl.startsWith("blob:")) {
+      return { cacheId: null, pathname: null };
+    }
+    try {
+      const parsed = new URL(posterUrl);
+      if (parsed.protocol !== "https:") return { cacheId: null, pathname: null };
+      let cacheId = null;
+      const rawKey = parsed.searchParams.get("ig_cache_key");
+      if (rawKey && typeof atob === "function") {
+        let decoded = rawKey;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          try {
+            decoded = decodeURIComponent(decoded);
+          } catch {
+            break;
+          }
+        }
+        try {
+          const binary = atob(decoded.split(".")[0]);
+          const digits = binary.match(/\d{10,}/)?.[0];
+          if (digits) cacheId = digits;
+        } catch {
+        }
+      }
+      return {
+        cacheId,
+        pathname: parsed.pathname || null
+      };
+    } catch {
+      return { cacheId: null, pathname: null };
+    }
+  }
+  function sanitizeSegment(value, maxLength) {
+    if (typeof value !== "string") return "";
+    const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, "").replace(/[<>:"/\\|?*]+/g, "_").replace(/\.+/g, ".").replace(/^[\s._-]+|[\s._-]+$/g, "").slice(0, maxLength);
+    if (!cleaned || WINDOWS_RESERVED_NAMES.has(cleaned.toLowerCase())) {
+      return "";
+    }
+    return cleaned;
+  }
+  function sanitizeReelFilename(input) {
+    const userPart = sanitizeSegment(input.username, 32);
+    const idPart = sanitizeSegment(input.shortcode, 32) || sanitizeSegment(input.mediaId, 32);
+    const parts = [];
+    if (userPart) parts.push(userPart);
+    if (idPart) parts.push(idPart);
+    if (typeof input.takenAt === "number" && Number.isFinite(input.takenAt) && input.takenAt > 0) {
+      const date = new Date(input.takenAt * 1e3);
+      if (!Number.isNaN(date.getTime())) {
+        parts.push(date.toISOString().slice(0, 10));
+      }
+    }
+    let stem = parts.length > 0 ? `ig_reel_${parts.join("_")}` : "instagram_reel";
+    stem = stem.slice(0, 96).replace(/[\s._-]+$/g, "");
+    if (!stem || WINDOWS_RESERVED_NAMES.has(stem.toLowerCase())) {
+      stem = "instagram_reel";
+    }
+    return `${stem}.mp4`;
+  }
+  function getXmlAttr(tagText, name) {
+    const match = tagText.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i"));
+    return match ? match[1] : "";
+  }
+  function decodeXmlEntities(value) {
+    return value.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  }
+  function parseDashRepresentations(manifestXml) {
+    if (typeof manifestXml !== "string" || !manifestXml.includes("<Representation")) {
+      return [];
+    }
+    const results = [];
+    const adaptationPattern = /<AdaptationSet\b([^>]*)>([\s\S]*?)<\/AdaptationSet>/gi;
+    for (const adaptationMatch of manifestXml.matchAll(adaptationPattern)) {
+      const adaptationAttrs = adaptationMatch[1] ?? "";
+      const adaptationBody = adaptationMatch[2] ?? "";
+      const parentMime = getXmlAttr(adaptationAttrs, "mimeType");
+      const parentContentType = getXmlAttr(adaptationAttrs, "contentType");
+      const parentWidth = Number(getXmlAttr(adaptationAttrs, "width") || 0);
+      const parentHeight = Number(getXmlAttr(adaptationAttrs, "height") || 0);
+      const repPattern = /<Representation\b([^>]*)>([\s\S]*?)<\/Representation>/gi;
+      for (const repMatch of adaptationBody.matchAll(repPattern)) {
+        const repAttrs = repMatch[1] ?? "";
+        const repBody = repMatch[2] ?? "";
+        const baseUrlMatch = repBody.match(/<BaseURL\b[^>]*>([\s\S]*?)<\/BaseURL>/i);
+        const rawUrl = baseUrlMatch ? decodeXmlEntities(baseUrlMatch[1].trim()) : "";
+        if (!isAllowedInstagramMediaUrl(rawUrl)) continue;
+        const mimeType = getXmlAttr(repAttrs, "mimeType") || parentMime || (parentContentType ? `${parentContentType}/mp4` : "");
+        const codecs = getXmlAttr(repAttrs, "codecs");
+        const width = Number(getXmlAttr(repAttrs, "width") || parentWidth || 0);
+        const height = Number(getXmlAttr(repAttrs, "height") || parentHeight || 0);
+        const bandwidth = Number(
+          getXmlAttr(repAttrs, "bandwidth") || getXmlAttr(repAttrs, "FBAvgBitrate") || 0
+        );
+        results.push({
+          url: rawUrl,
+          mimeType: mimeType.toLowerCase(),
+          codecs: codecs.toLowerCase(),
+          width: Number.isFinite(width) ? width : 0,
+          height: Number.isFinite(height) ? height : 0,
+          bandwidth: Number.isFinite(bandwidth) ? bandwidth : 0
+        });
+      }
+    }
+    return results;
+  }
+  function isMp4Url(url) {
+    try {
+      return /\.mp4$/i.test(new URL(url).pathname);
+    } catch {
+      return false;
+    }
+  }
+  function scoreProgressiveCandidate(candidate) {
+    const width = typeof candidate.width === "number" && Number.isFinite(candidate.width) ? Math.max(0, candidate.width) : 0;
+    const height = typeof candidate.height === "number" && Number.isFinite(candidate.height) ? Math.max(0, candidate.height) : 0;
+    const area = width * height;
+    const mp4Bonus = isMp4Url(candidate.url) ? 1 : 0;
+    const bandwidth = typeof candidate.bandwidth === "number" && Number.isFinite(candidate.bandwidth) ? Math.max(0, candidate.bandwidth) : 0;
+    const typeScore = typeof candidate.type === "number" && Number.isFinite(candidate.type) ? candidate.type : 0;
+    return area * 1e6 + mp4Bonus * 1e5 + Math.min(99999, bandwidth / 1e3) + typeScore;
+  }
+  function hasBothVideoAndAudioCodecs(codecs) {
+    const hasVideo = /(avc1|h264|vp0?9|av01|hev1|hvc1)/.test(codecs);
+    const hasAudio = /(mp4a|opus|aac|ac-3|ec-3)/.test(codecs);
+    return hasVideo && hasAudio;
+  }
+  function selectBestReelMediaCandidate(record) {
+    const hasAudio = record.hasAudio !== false;
+    const validVersions = (record.videoVersions ?? []).filter(
+      (version) => version && isAllowedInstagramMediaUrl(version.url)
+    );
+    if (validVersions.length > 0) {
+      const best = validVersions.reduce(
+        (currentBest, candidate) => scoreProgressiveCandidate(candidate) > scoreProgressiveCandidate(currentBest) ? candidate : currentBest
+      );
+      return {
+        url: best.url,
+        width: Number(best.width) || 0,
+        height: Number(best.height) || 0,
+        hasAudio,
+        source: "video_versions",
+        shortcode: record.code,
+        mediaId: record.pk,
+        username: record.username,
+        takenAt: record.takenAt
+      };
+    }
+    if (record.videoUrl && isAllowedInstagramMediaUrl(record.videoUrl)) {
+      return {
+        url: record.videoUrl,
+        width: 0,
+        height: 0,
+        hasAudio,
+        source: "video_url",
+        shortcode: record.code,
+        mediaId: record.pk,
+        username: record.username,
+        takenAt: record.takenAt
+      };
+    }
+    if (record.dashManifest) {
+      const reps = parseDashRepresentations(record.dashManifest);
+      const muxedRep = reps.filter(
+        (rep) => rep.mimeType.startsWith("video/") && hasBothVideoAndAudioCodecs(rep.codecs)
+      ).sort((a, b) => b.width * b.height - a.width * a.height || b.bandwidth - a.bandwidth)[0];
+      if (muxedRep) {
+        return {
+          url: muxedRep.url,
+          width: muxedRep.width,
+          height: muxedRep.height,
+          hasAudio: true,
+          source: "dash_muxed",
+          shortcode: record.code,
+          mediaId: record.pk,
+          username: record.username,
+          takenAt: record.takenAt
+        };
+      }
+      if (!hasAudio) {
+        const silentVideoRep = reps.filter((rep) => rep.mimeType === "video/mp4").sort((a, b) => b.width * b.height - a.width * a.height || b.bandwidth - a.bandwidth)[0];
+        if (silentVideoRep) {
+          return {
+            url: silentVideoRep.url,
+            width: silentVideoRep.width,
+            height: silentVideoRep.height,
+            hasAudio: false,
+            source: "dash_silent",
+            shortcode: record.code,
+            mediaId: record.pk,
+            username: record.username,
+            takenAt: record.takenAt
+          };
+        }
+      }
+    }
+    return null;
+  }
+
+  // src/shared/reel-payload.ts
+  function isObject(value) {
+    return typeof value === "object" && value !== null;
+  }
+  function asString(value) {
+    if (typeof value === "string" && value.length > 0) return value;
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+    return void 0;
+  }
+  function asNumber(value) {
+    return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+  }
+  function normalizePk(value) {
+    const raw = asString(value);
+    if (!raw) return void 0;
+    const numeric = raw.split("_")[0];
+    return /^\d+$/.test(numeric) ? numeric : void 0;
+  }
+  function normalizeVideoVersions(raw) {
+    if (!Array.isArray(raw)) return [];
+    const versions = [];
+    for (const item of raw) {
+      if (!isObject(item)) continue;
+      const url = asString(item.url);
+      if (!url || !isAllowedInstagramMediaUrl(url)) continue;
+      versions.push({
+        url,
+        width: asNumber(item.width),
+        height: asNumber(item.height),
+        type: asNumber(item.type),
+        bandwidth: asNumber(item.bandwidth),
+        id: asString(item.id)
+      });
+    }
+    return versions;
+  }
+  function collectPosterUrls(node) {
+    const urls = [];
+    const imageVersions = node.image_versions2;
+    if (isObject(imageVersions) && Array.isArray(imageVersions.candidates)) {
+      for (const candidate of imageVersions.candidates) {
+        if (!isObject(candidate)) continue;
+        const url = asString(candidate.url);
+        if (url && isAllowedInstagramMediaUrl(url)) urls.push(url);
+      }
+    }
+    for (const key of ["display_url", "thumbnail_src", "display_src"]) {
+      const url = asString(node[key]);
+      if (url && isAllowedInstagramMediaUrl(url)) urls.push(url);
+    }
+    return urls;
+  }
+  function normalizeMediaObject(node) {
+    if (!isObject(node)) return null;
+    const videoVersions = normalizeVideoVersions(node.video_versions);
+    const rawVideoUrl = asString(node.video_url);
+    const videoUrl = rawVideoUrl && isAllowedInstagramMediaUrl(rawVideoUrl) ? rawVideoUrl : void 0;
+    const dashInfo = isObject(node.dash_info) ? node.dash_info : null;
+    const dashManifest = asString(node.video_dash_manifest) ?? asString(dashInfo?.video_dash_manifest);
+    if (videoVersions.length === 0 && !videoUrl && !dashManifest) {
+      return null;
+    }
+    const code = asString(node.code) ?? asString(node.shortcode);
+    const pk = normalizePk(node.pk) ?? normalizePk(node.id);
+    const userObj = isObject(node.user) ? node.user : isObject(node.owner) ? node.owner : null;
+    const username = asString(userObj?.username);
+    const takenAt = asNumber(node.taken_at) ?? asNumber(node.taken_at_timestamp);
+    const hasAudio = typeof node.has_audio === "boolean" ? node.has_audio : void 0;
+    const posterUrls = collectPosterUrls(node);
+    return {
+      code,
+      pk,
+      username,
+      takenAt,
+      hasAudio,
+      posterUrls,
+      videoVersions,
+      videoUrl,
+      dashManifest
+    };
+  }
+  function extractReelRecordsFromPayload(root, maxVisited = 5e3) {
+    if (!isObject(root) && !Array.isArray(root)) return [];
+    const records = [];
+    const seenKeys = /* @__PURE__ */ new Set();
+    const visited = /* @__PURE__ */ new WeakSet();
+    const queue = [root];
+    let visitedCount = 0;
+    while (queue.length > 0 && visitedCount < maxVisited) {
+      const current = queue.shift();
+      if (!isObject(current) && !Array.isArray(current)) continue;
+      if (visited.has(current)) continue;
+      visited.add(current);
+      visitedCount += 1;
+      if (Array.isArray(current)) {
+        for (const item of current) {
+          if (isObject(item) || Array.isArray(item)) queue.push(item);
+        }
+        continue;
+      }
+      const normalized = normalizeMediaObject(current);
+      if (normalized) {
+        const dedupeKey = normalized.pk ?? normalized.code ?? normalized.videoVersions?.[0]?.url ?? normalized.videoUrl ?? "";
+        if (!dedupeKey || !seenKeys.has(dedupeKey)) {
+          if (dedupeKey) seenKeys.add(dedupeKey);
+          records.push(normalized);
+        }
+      }
+      for (const value of Object.values(current)) {
+        if (isObject(value) || Array.isArray(value)) {
+          queue.push(value);
+        }
+      }
+    }
+    return records;
+  }
+  function matchReelRecord(records, hints) {
+    if (records.length === 0) return null;
+    const posterIdentity = hints.posterUrl ? extractPosterIdentity(hints.posterUrl) : { cacheId: null, pathname: null };
+    if (posterIdentity.cacheId || posterIdentity.pathname) {
+      for (const record of records) {
+        for (const candidatePoster of record.posterUrls ?? []) {
+          const candidateIdentity = extractPosterIdentity(candidatePoster);
+          if (posterIdentity.cacheId && candidateIdentity.cacheId && posterIdentity.cacheId === candidateIdentity.cacheId) {
+            return record;
+          }
+          if (posterIdentity.pathname && candidateIdentity.pathname && posterIdentity.pathname === candidateIdentity.pathname) {
+            return record;
+          }
+        }
+        if (posterIdentity.cacheId && record.pk === posterIdentity.cacheId) {
+          return record;
+        }
+      }
+    }
+    if (hints.shortcode) {
+      const byCode = records.find((record) => record.code === hints.shortcode);
+      if (byCode) return byCode;
+    }
+    if (hints.mediaId) {
+      const byPk = records.find((record) => record.pk === hints.mediaId);
+      if (byPk) return byPk;
+    }
+    return null;
+  }
+  function extractReelRecordsFromHtml(html) {
+    if (typeof html !== "string" || !html) return [];
+    const records = [];
+    const scriptPattern = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+    for (const match of html.matchAll(scriptPattern)) {
+      const body = match[1]?.trim();
+      if (!body || !body.startsWith("{")) continue;
+      if (!body.includes("video_versions") && !body.includes("video_url") && !body.includes("video_dash_manifest")) {
+        continue;
+      }
+      try {
+        const parsed = JSON.parse(body);
+        records.push(...extractReelRecordsFromPayload(parsed));
+      } catch {
+      }
+    }
+    return records;
+  }
+
+  // src/content/downloader.ts
+  var BRIDGE_CHANNEL = "instagram-reels-control-bridge-v1";
+  var PROBE_ATTR = "data-rc-probe-id";
+  var IG_WEB_APP_ID = "936619743392459";
+  var BRIDGE_TIMEOUT_MS = 450;
+  var pendingObjectUrlTimers = /* @__PURE__ */ new Set();
+  function cleanupDownloaderResources() {
+    for (const timer of pendingObjectUrlTimers) {
+      window.clearTimeout(timer);
+    }
+    pendingObjectUrlTimers.clear();
+  }
+  function createRequestId() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID().replace(/[^a-z0-9-]/gi, "");
+    }
+    return `rc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+  function findSingleVideoContainer(video) {
+    let current = video.parentElement;
+    let lastSingle = video.parentElement;
+    for (let depth = 0; depth < 14 && current && current !== document.body; depth += 1) {
+      if (current.querySelectorAll("video").length > 1) break;
+      lastSingle = current;
+      current = current.parentElement;
+    }
+    return lastSingle;
+  }
+  function extractShortcodeFromDom(video) {
+    const container = findSingleVideoContainer(video);
+    if (container) {
+      const links = container.querySelectorAll(
+        'a[href*="/reel/"], a[href*="/reels/"], a[href*="/p/"]'
+      );
+      for (const link of links) {
+        const href = link.getAttribute("href");
+        if (!href) continue;
+        try {
+          const parsed = new URL(href, window.location.origin);
+          const code = extractShortcodeFromPath(parsed.pathname);
+          if (code) return code;
+        } catch {
+        }
+      }
+    }
+    return extractShortcodeFromPath(window.location.pathname);
+  }
+  function sanitizeBridgeRecord(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const candidate = raw;
+    const videoVersions = Array.isArray(candidate.videoVersions) ? candidate.videoVersions.filter(
+      (item) => Boolean(item) && typeof item === "object" && typeof item.url === "string" && isAllowedInstagramMediaUrl(item.url)
+    ) : [];
+    const videoUrl = typeof candidate.videoUrl === "string" && isAllowedInstagramMediaUrl(candidate.videoUrl) ? candidate.videoUrl : void 0;
+    const dashManifest = typeof candidate.dashManifest === "string" ? candidate.dashManifest : void 0;
+    if (videoVersions.length === 0 && !videoUrl && !dashManifest) return null;
+    return {
+      code: typeof candidate.code === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(candidate.code) ? candidate.code : void 0,
+      pk: typeof candidate.pk === "string" && /^\d+$/.test(candidate.pk) ? candidate.pk : void 0,
+      username: typeof candidate.username === "string" ? candidate.username : void 0,
+      takenAt: typeof candidate.takenAt === "number" && Number.isFinite(candidate.takenAt) ? candidate.takenAt : void 0,
+      hasAudio: typeof candidate.hasAudio === "boolean" ? candidate.hasAudio : void 0,
+      posterUrls: Array.isArray(candidate.posterUrls) ? candidate.posterUrls.filter(
+        (url) => typeof url === "string" && isAllowedInstagramMediaUrl(url)
+      ) : [],
+      videoVersions,
+      videoUrl,
+      dashManifest
+    };
+  }
+  function probePageBridge(video, signal) {
+    if (!isAllowedInstagramPageUrl(window.location.href)) {
+      return Promise.resolve(null);
+    }
+    return new Promise((resolve) => {
+      const requestId = createRequestId();
+      let settled = false;
+      let timer = 0;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        window.removeEventListener("message", onMessage);
+        signal?.removeEventListener("abort", onAbort);
+        if (video.getAttribute(PROBE_ATTR) === requestId) {
+          video.removeAttribute(PROBE_ATTR);
+        }
+        resolve(value);
+      };
+      const onAbort = () => finish(null);
+      const onMessage = (event) => {
+        if (event.source !== window || event.origin !== window.location.origin) return;
+        const data = event.data;
+        if (!data || typeof data !== "object" || data.channel !== BRIDGE_CHANNEL || data.type !== "resolve-reel-result" || data.requestId !== requestId) {
+          return;
+        }
+        const rawResult = data.result;
+        if (!rawResult || typeof rawResult !== "object") {
+          finish(null);
+          return;
+        }
+        const res = rawResult;
+        finish({
+          record: sanitizeBridgeRecord(res.record),
+          shortcodeHint: typeof res.shortcodeHint === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(res.shortcodeHint) ? res.shortcodeHint : null,
+          mediaIdHint: typeof res.mediaIdHint === "string" && /^\d+$/.test(res.mediaIdHint) ? res.mediaIdHint : null,
+          posterUrl: typeof res.posterUrl === "string" ? res.posterUrl : null
+        });
+      };
+      if (signal?.aborted) {
+        resolve(null);
+        return;
+      }
+      video.setAttribute(PROBE_ATTR, requestId);
+      window.addEventListener("message", onMessage);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      timer = window.setTimeout(() => finish(null), BRIDGE_TIMEOUT_MS);
+      window.postMessage(
+        {
+          channel: BRIDGE_CHANNEL,
+          type: "resolve-reel",
+          requestId
+        },
+        window.location.origin
+      );
+    });
+  }
+  function resolveFromDomScripts(hints) {
+    const records = [];
+    for (const script of document.scripts) {
+      const text = script.textContent;
+      if (!text || !text.includes("video_versions") && !text.includes("video_url") && !text.includes("video_dash_manifest")) {
+        continue;
+      }
+      try {
+        records.push(...extractReelRecordsFromPayload(JSON.parse(text)));
+      } catch {
+      }
+    }
+    return matchReelRecord(records, hints);
+  }
+  async function fetchSameOriginFallbackRecord(hints, signal) {
+    if (!isAllowedInstagramPageUrl(window.location.href)) return null;
+    const mediaId = hints.mediaId ?? (hints.shortcode ? shortcodeToMediaId(hints.shortcode) : null);
+    if (mediaId && /^\d+$/.test(mediaId)) {
+      try {
+        const response = await fetch(
+          `${window.location.origin}/api/v1/media/${mediaId}/info/`,
+          {
+            method: "GET",
+            credentials: "same-origin",
+            headers: {
+              Accept: "*/*",
+              "X-IG-App-ID": IG_WEB_APP_ID
+            },
+            signal
+          }
+        );
+        if (response.ok) {
+          const json = await response.json();
+          const first = Array.isArray(json?.items) ? normalizeMediaObject(json.items[0]) : null;
+          if (first) return first;
+        }
+      } catch {
+        if (signal?.aborted) return null;
+      }
+    }
+    if (hints.shortcode) {
+      for (const candidatePath of [
+        `/reel/${encodeURIComponent(hints.shortcode)}/`,
+        `/p/${encodeURIComponent(hints.shortcode)}/embed/captioned/`
+      ]) {
+        try {
+          const response = await fetch(`${window.location.origin}${candidatePath}`, {
+            method: "GET",
+            credentials: "same-origin",
+            signal
+          });
+          if (!response.ok) continue;
+          const html = await response.text();
+          const records = extractReelRecordsFromHtml(html);
+          const matched = matchReelRecord(records, hints) ?? records[0] ?? null;
+          if (matched) return matched;
+        } catch {
+          if (signal?.aborted) return null;
+        }
+      }
+    }
+    return null;
+  }
+  function triggerAnchorBlobDownload(blob, filename) {
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.rel = "noopener noreferrer";
+    anchor.style.display = "none";
+    (document.body ?? document.documentElement).appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    const timer = window.setTimeout(() => {
+      pendingObjectUrlTimers.delete(timer);
+      URL.revokeObjectURL(objectUrl);
+    }, 6e4);
+    pendingObjectUrlTimers.add(timer);
+  }
+  async function downloadViaBackground(url, filename) {
+    if (typeof chrome === "undefined" || !chrome.runtime?.id || typeof chrome.runtime.sendMessage !== "function") {
+      return { ok: false, error: "Extension messaging unavailable" };
+    }
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(
+          { type: "download-reel", url, filename },
+          (response) => {
+            const runtimeErr = chrome.runtime?.lastError?.message;
+            if (runtimeErr) {
+              resolve({ ok: false, error: runtimeErr });
+              return;
+            }
+            if (!response || typeof response.ok !== "boolean") {
+              resolve({ ok: false, error: "Invalid download response" });
+              return;
+            }
+            resolve(response);
+          }
+        );
+      } catch (error) {
+        resolve({
+          ok: false,
+          error: error instanceof Error ? error.message : String(error)
+        });
+      }
+    });
+  }
+  async function downloadViaSameOriginFetchFallback(url, filename, signal) {
+    if (!isAllowedInstagramMediaUrl(url)) {
+      throw new Error("Blocked media URL");
+    }
+    const response = await fetch(url, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      referrerPolicy: "strict-origin-when-cross-origin",
+      signal
+    });
+    if (!response.ok) {
+      throw new Error(`Media download failed (${response.status})`);
+    }
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    if (contentType && !contentType.startsWith("video/") && contentType !== "application/octet-stream") {
+      throw new Error(`Unexpected media content type (${contentType})`);
+    }
+    const blob = await response.blob();
+    if (blob.size === 0) {
+      throw new Error("Downloaded media file was empty");
+    }
+    triggerAnchorBlobDownload(blob, filename);
+  }
+  async function downloadActiveReelVideo(video, signal) {
+    const initialSrc = video.currentSrc || video.src || "";
+    const initialPoster = video.poster || "";
+    const initialShortcode = extractShortcodeFromDom(video);
+    const bridgeResult = await probePageBridge(video, signal);
+    if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const shortcodeHint = bridgeResult?.shortcodeHint ?? initialShortcode;
+    const posterHint = bridgeResult?.posterUrl ?? (initialPoster || null);
+    const mediaIdHint = bridgeResult?.mediaIdHint ?? (posterHint ? extractPosterIdentity(posterHint).cacheId : null) ?? (shortcodeHint ? shortcodeToMediaId(shortcodeHint) : null);
+    let record = bridgeResult?.record ?? null;
+    if (!record) {
+      record = resolveFromDomScripts({
+        shortcode: shortcodeHint,
+        mediaId: mediaIdHint,
+        posterUrl: posterHint
+      });
+    }
+    if (!record && (shortcodeHint || mediaIdHint)) {
+      record = await fetchSameOriginFallbackRecord(
+        { shortcode: shortcodeHint, mediaId: mediaIdHint, posterUrl: posterHint },
+        signal
+      );
+      if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    }
+    let selected = record ? selectBestReelMediaCandidate(record) : null;
+    if (!selected && isAllowedInstagramMediaUrl(initialSrc)) {
+      selected = {
+        url: initialSrc,
+        width: video.videoWidth || 0,
+        height: video.videoHeight || 0,
+        hasAudio: true,
+        source: "direct_src",
+        shortcode: shortcodeHint ?? void 0,
+        mediaId: mediaIdHint ?? void 0,
+        username: record?.username,
+        takenAt: record?.takenAt
+      };
+    }
+    if (selected) {
+      const filename = sanitizeReelFilename({
+        username: selected.username,
+        shortcode: selected.shortcode ?? shortcodeHint ?? void 0,
+        mediaId: selected.mediaId ?? mediaIdHint ?? void 0,
+        takenAt: selected.takenAt
+      });
+      const bgResult = await downloadViaBackground(selected.url, filename);
+      if (bgResult.ok) {
+        return { filename, media: selected };
+      }
+      if (bgResult.canceled) {
+        throw new Error("Download canceled");
+      }
+      await downloadViaSameOriginFetchFallback(selected.url, filename, signal);
+      return { filename, media: selected };
+    }
+    if (initialSrc.startsWith("blob:")) {
+      let blob;
+      try {
+        const response = await fetch(initialSrc, { signal });
+        if (!response.ok) {
+          throw new Error(`Blob fetch failed (${response.status})`);
+        }
+        blob = await response.blob();
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") throw error;
+        throw new Error("No downloadable MP4 stream found for this Reel");
+      }
+      const mime = blob.type.toLowerCase();
+      if (blob.size === 0 || mime && !mime.startsWith("video/") && mime !== "application/octet-stream") {
+        throw new Error("Active video blob is not a valid video stream");
+      }
+      const filename = sanitizeReelFilename({
+        shortcode: shortcodeHint ?? void 0,
+        mediaId: mediaIdHint ?? void 0
+      });
+      triggerAnchorBlobDownload(blob, filename);
+      return { filename, media: null };
+    }
+    throw new Error("No downloadable Reel video URL found");
   }
 
   // src/content/logic.ts
@@ -22025,6 +22968,12 @@
   var metrics = /* @__PURE__ */ new Map();
   var originalControls = /* @__PURE__ */ new WeakMap();
   var videoIds = /* @__PURE__ */ new WeakMap();
+  var downloadStates = /* @__PURE__ */ new WeakMap();
+  var downloadResetTimers = /* @__PURE__ */ new WeakMap();
+  var activeDownloadVideos = /* @__PURE__ */ new WeakSet();
+  var activeDownloadControllers = /* @__PURE__ */ new Set();
+  var activeResetTimerIds = /* @__PURE__ */ new Set();
+  var IDLE_DOWNLOAD_STATE = { status: "idle" };
   var nextVideoId = 1;
   var activeVideo = null;
   var settings = { ...DEFAULT_SETTINGS };
@@ -22229,9 +23178,63 @@
       warn("Picture in Picture could not be changed.", error);
     }
   }
+  function clearDownloadResetTimer(video) {
+    const existing = downloadResetTimers.get(video);
+    if (existing !== void 0) {
+      window.clearTimeout(existing);
+      activeResetTimerIds.delete(existing);
+      downloadResetTimers.delete(video);
+    }
+  }
+  function setVideoDownloadState(video, state) {
+    downloadStates.set(video, state);
+    if (activeVideo === video) {
+      renderHud();
+    }
+  }
+  function scheduleDownloadStateReset(video, delayMs) {
+    clearDownloadResetTimer(video);
+    const timer = window.setTimeout(() => {
+      activeResetTimerIds.delete(timer);
+      downloadResetTimers.delete(video);
+      if (stopped || activeDownloadVideos.has(video)) return;
+      setVideoDownloadState(video, IDLE_DOWNLOAD_STATE);
+    }, delayMs);
+    activeResetTimerIds.add(timer);
+    downloadResetTimers.set(video, timer);
+  }
+  async function downloadReel(video) {
+    const targetVideo = usableActiveVideo(video);
+    if (!targetVideo || stopped) return;
+    if (activeDownloadVideos.has(targetVideo)) return;
+    clearDownloadResetTimer(targetVideo);
+    activeDownloadVideos.add(targetVideo);
+    const controller = new AbortController();
+    activeDownloadControllers.add(controller);
+    setVideoDownloadState(targetVideo, { status: "loading" });
+    try {
+      await downloadActiveReelVideo(targetVideo, controller.signal);
+      if (stopped || controller.signal.aborted) return;
+      setVideoDownloadState(targetVideo, { status: "success" });
+      scheduleDownloadStateReset(targetVideo, 1800);
+    } catch (error) {
+      if (stopped || controller.signal.aborted) return;
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      const message = error instanceof Error ? error.message : "Download failed";
+      warn("Reel download failed.", error);
+      setVideoDownloadState(targetVideo, { status: "error", error: message });
+      scheduleDownloadStateReset(targetVideo, 2600);
+    } finally {
+      activeDownloadControllers.delete(controller);
+      activeDownloadVideos.delete(targetVideo);
+    }
+  }
   function hudActionsFor(video) {
     return {
-      seekTo: (seconds) => seekVideo(video, seconds)
+      seekTo: (seconds) => seekVideo(video, seconds),
+      downloadReel: () => {
+        void downloadReel(video);
+      }
     };
   }
   function renderHud() {
@@ -22248,7 +23251,8 @@
         {
           video,
           settings,
-          actions: hudActionsFor(video)
+          actions: hudActionsFor(video),
+          downloadState: downloadStates.get(video) ?? IDLE_DOWNLOAD_STATE
         },
         videoId(video)
       )
@@ -22464,6 +23468,15 @@
     if (stopped) return;
     stopped = true;
     clearAutoScrollTimer();
+    for (const controller of activeDownloadControllers) {
+      controller.abort();
+    }
+    activeDownloadControllers.clear();
+    for (const timer of activeResetTimerIds) {
+      window.clearTimeout(timer);
+    }
+    activeResetTimerIds.clear();
+    cleanupDownloaderResources();
     if (contextTimer !== null) window.clearInterval(contextTimer);
     if (positionFrame !== null) window.cancelAnimationFrame(positionFrame);
     if (activeVideo) unbindActiveVideo(activeVideo);

@@ -44,17 +44,6 @@ async function waitForExtensionId(port, timeout = 10_000) {
   const preferencesPath = path.join(profileDirectory, "Default", "Preferences");
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const extensionTarget = targets.find((target) =>
-        target.type === "service_worker" && /\/background\.js$/.test(target.url ?? "")
-      );
-      const targetId = extensionTarget?.url?.match(/^chrome-extension:\/\/([^/]+)/)?.[1];
-      if (targetId) return targetId;
-    } catch {
-      // DevTools can briefly reject requests while Chrome is starting; retry.
-    }
-
     if (fs.existsSync(preferencesPath)) {
       try {
         const preferences = JSON.parse(fs.readFileSync(preferencesPath, "utf8"));
@@ -69,6 +58,33 @@ async function waitForExtensionId(port, timeout = 10_000) {
       } catch {
         // Chrome can be writing Preferences while this read occurs; retry.
       }
+    }
+
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const candidates = targets.filter((target) =>
+        target.type === "service_worker" && /\/background\.js$/.test(target.url ?? "")
+      );
+      for (const candidate of candidates) {
+        const targetId = candidate.url?.match(/^chrome-extension:\/\/([^/]+)/)?.[1];
+        if (!targetId || !candidate.webSocketDebuggerUrl) continue;
+        try {
+          const workerClient = connectToTarget(candidate.webSocketDebuggerUrl);
+          await workerClient.ready;
+          const res = await workerClient.send("Runtime.evaluate", {
+            expression: "chrome?.runtime?.getManifest?.()?.name",
+            returnByValue: true,
+          });
+          workerClient.close();
+          if (res?.result?.value === "Instagram Reels Control") {
+            return targetId;
+          }
+        } catch {
+          // Ignore built-in component workers that restrict inspection.
+        }
+      }
+    } catch {
+      // DevTools can briefly reject requests while Chrome is starting; retry.
     }
     await delay(100);
   }

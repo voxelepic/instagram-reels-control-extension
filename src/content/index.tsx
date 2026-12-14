@@ -1,6 +1,11 @@
 import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import HUD, { type HudActions } from "./HUD";
+import {
+  cleanupDownloaderResources,
+  downloadActiveReelVideo,
+  type ReelDownloadState,
+} from "./downloader";
 import { clampSeekTime, isEditableTarget, selectActiveCandidate } from "./logic";
 import {
   DEFAULT_SETTINGS,
@@ -33,6 +38,12 @@ const trackedVideos = new Set<HTMLVideoElement>();
 const metrics = new Map<HTMLVideoElement, VideoMetric>();
 const originalControls = new WeakMap<HTMLVideoElement, boolean>();
 const videoIds = new WeakMap<HTMLVideoElement, number>();
+const downloadStates = new WeakMap<HTMLVideoElement, ReelDownloadState>();
+const downloadResetTimers = new WeakMap<HTMLVideoElement, number>();
+const activeDownloadVideos = new WeakSet<HTMLVideoElement>();
+const activeDownloadControllers = new Set<AbortController>();
+const activeResetTimerIds = new Set<number>();
+const IDLE_DOWNLOAD_STATE: ReelDownloadState = { status: "idle" };
 
 let nextVideoId = 1;
 let activeVideo: HTMLVideoElement | null = null;
@@ -264,9 +275,69 @@ async function togglePictureInPicture(video: HTMLVideoElement) {
   }
 }
 
+function clearDownloadResetTimer(video: HTMLVideoElement) {
+  const existing = downloadResetTimers.get(video);
+  if (existing !== undefined) {
+    window.clearTimeout(existing);
+    activeResetTimerIds.delete(existing);
+    downloadResetTimers.delete(video);
+  }
+}
+
+function setVideoDownloadState(video: HTMLVideoElement, state: ReelDownloadState) {
+  downloadStates.set(video, state);
+  if (activeVideo === video) {
+    renderHud();
+  }
+}
+
+function scheduleDownloadStateReset(video: HTMLVideoElement, delayMs: number) {
+  clearDownloadResetTimer(video);
+  const timer = window.setTimeout(() => {
+    activeResetTimerIds.delete(timer);
+    downloadResetTimers.delete(video);
+    if (stopped || activeDownloadVideos.has(video)) return;
+    setVideoDownloadState(video, IDLE_DOWNLOAD_STATE);
+  }, delayMs);
+  activeResetTimerIds.add(timer);
+  downloadResetTimers.set(video, timer);
+}
+
+async function downloadReel(video: HTMLVideoElement) {
+  const targetVideo = usableActiveVideo(video);
+  if (!targetVideo || stopped) return;
+  if (activeDownloadVideos.has(targetVideo)) return;
+
+  clearDownloadResetTimer(targetVideo);
+  activeDownloadVideos.add(targetVideo);
+  const controller = new AbortController();
+  activeDownloadControllers.add(controller);
+  setVideoDownloadState(targetVideo, { status: "loading" });
+
+  try {
+    await downloadActiveReelVideo(targetVideo, controller.signal);
+    if (stopped || controller.signal.aborted) return;
+    setVideoDownloadState(targetVideo, { status: "success" });
+    scheduleDownloadStateReset(targetVideo, 1800);
+  } catch (error) {
+    if (stopped || controller.signal.aborted) return;
+    if (error instanceof DOMException && error.name === "AbortError") return;
+    const message = error instanceof Error ? error.message : "Download failed";
+    warn("Reel download failed.", error);
+    setVideoDownloadState(targetVideo, { status: "error", error: message });
+    scheduleDownloadStateReset(targetVideo, 2600);
+  } finally {
+    activeDownloadControllers.delete(controller);
+    activeDownloadVideos.delete(targetVideo);
+  }
+}
+
 function hudActionsFor(video: HTMLVideoElement): HudActions {
   return {
     seekTo: (seconds) => seekVideo(video, seconds),
+    downloadReel: () => {
+      void downloadReel(video);
+    },
   };
 }
 
@@ -285,6 +356,7 @@ function renderHud() {
       video={video}
       settings={settings}
       actions={hudActionsFor(video)}
+      downloadState={downloadStates.get(video) ?? IDLE_DOWNLOAD_STATE}
     />,
   );
   schedulePosition();
@@ -551,6 +623,15 @@ function cleanup() {
   if (stopped) return;
   stopped = true;
   clearAutoScrollTimer();
+  for (const controller of activeDownloadControllers) {
+    controller.abort();
+  }
+  activeDownloadControllers.clear();
+  for (const timer of activeResetTimerIds) {
+    window.clearTimeout(timer);
+  }
+  activeResetTimerIds.clear();
+  cleanupDownloaderResources();
   if (contextTimer !== null) window.clearInterval(contextTimer);
   if (positionFrame !== null) window.cancelAnimationFrame(positionFrame);
   if (activeVideo) unbindActiveVideo(activeVideo);

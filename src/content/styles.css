@@ -99,6 +99,94 @@
   width: 16px;
 }
 
+.reels-download-btn {
+  align-items: center;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.08);
+  border: 0 solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 24px;
+  justify-content: center;
+  margin-left: -8px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding: 0;
+  pointer-events: none;
+  transition:
+    max-width 150ms ease,
+    margin-left 150ms ease,
+    opacity 150ms ease,
+    border-width 150ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+  width: 24px;
+}
+
+.reels-control-panel:hover .reels-download-btn,
+.reels-control-panel:focus-within .reels-download-btn,
+.reels-download-btn:not([data-download-state="idle"]) {
+  border-width: 1px;
+  margin-left: 0;
+  max-width: 24px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.reels-download-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+}
+
+.reels-download-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.reels-download-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+}
+
+.reels-download-btn:disabled {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.reels-download-btn[data-download-state="success"] {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: rgb(167, 243, 208);
+}
+
+.reels-download-btn[data-download-state="error"] {
+  background: rgba(244, 63, 94, 0.22);
+  border-color: rgba(251, 113, 133, 0.55);
+  color: rgb(254, 205, 211);
+}
+
+.reels-download-icon {
+  height: 14px;
+  pointer-events: none;
+  width: 14px;
+}
+
+.reels-download-icon.is-spinning {
+  animation: reels-spin 0.85s linear infinite;
+}
+
+@keyframes reels-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (max-width: 360px) {
   .reels-control-panel {
     left: 6px;
