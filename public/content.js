@@ -23192,6 +23192,7 @@
   var activeResetTimerIds = /* @__PURE__ */ new Set();
   var IDLE_DOWNLOAD_STATE = { status: "idle" };
   var nextVideoId = 1;
+  var hudPopKey = 0;
   var activeVideo = null;
   var activeImage = null;
   var hoveredVideo = null;
@@ -23598,7 +23599,7 @@
             downloadState: downloadStates.get(video) ?? IDLE_DOWNLOAD_STATE,
             isHovered: hoveringVideo || hoveringHud
           },
-          videoId(video)
+          `${videoId(video)}-${hudPopKey}`
         )
       );
     } else if (activeImage) {
@@ -23777,6 +23778,7 @@
     activeResizeObserver?.disconnect();
     hoveringVideo = false;
     activeVideo = video;
+    if (video) hudPopKey += 1;
     if (!video) {
       renderHud();
       return;

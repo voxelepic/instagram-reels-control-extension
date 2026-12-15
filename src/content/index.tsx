@@ -47,6 +47,7 @@ const activeResetTimerIds = new Set<number>();
 const IDLE_DOWNLOAD_STATE: ReelDownloadState = { status: "idle" };
 
 let nextVideoId = 1;
+let hudPopKey = 0;
 let activeVideo: HTMLVideoElement | null = null;
 let activeImage: HTMLImageElement | null = null;
 let hoveredVideo: HTMLVideoElement | null = null;
@@ -505,7 +506,7 @@ function renderHud() {
     const video = activeVideo;
     reactRoot?.render(
       <HUD
-        key={videoId(video)}
+        key={`${videoId(video)}-${hudPopKey}`}
         video={video}
         settings={settings}
         actions={hudActionsFor(video)}
@@ -740,6 +741,7 @@ function setActiveVideo(video: HTMLVideoElement | null) {
   activeResizeObserver?.disconnect();
   hoveringVideo = false;
   activeVideo = video;
+  if (video) hudPopKey += 1;
 
   if (!video) {
     renderHud();
