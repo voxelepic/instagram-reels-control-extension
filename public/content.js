@@ -23344,6 +23344,8 @@
       positionHud();
     });
   }
+  var lastHudLeft = 0;
+  var lastHudTop = 0;
   function positionHud() {
     const targetElement = activeVideo?.isConnected ? activeVideo : activeImage?.isConnected ? activeImage : null;
     if (!targetElement || !hudContainer) return;
@@ -23352,6 +23354,12 @@
       hudContainer.style.visibility = "hidden";
       return;
     }
+    const dx = lastHudLeft ? clamp(lastHudLeft - rect.left, -18, 18) : 0;
+    const dy = lastHudTop ? clamp(lastHudTop - rect.top, -14, 14) : -6;
+    lastHudLeft = rect.left;
+    lastHudTop = rect.top;
+    hudContainer.style.setProperty("--rc-slide-x", `${Math.round(dx)}px`);
+    hudContainer.style.setProperty("--rc-slide-y", `${Math.round(dy)}px`);
     Object.assign(hudContainer.style, {
       display: "block",
       visibility: "visible",

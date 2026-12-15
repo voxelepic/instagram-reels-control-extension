@@ -905,11 +905,15 @@
 @keyframes reels-hud-pop {
   0% {
     opacity: 0;
-    transform: translateY(-6px) scaleX(0.86) scaleY(0.92);
+    transform: translate3d(var(--rc-slide-x, 0px), var(--rc-slide-y, -6px), 0) scaleX(0.88) scaleY(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(calc(var(--rc-slide-x, 0px) * -0.14), calc(var(--rc-slide-y, 0px) * -0.14), 0) scaleX(1.015) scaleY(1.01);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scaleX(1) scaleY(1);
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
   }
 }
 .reels-control-panel {
