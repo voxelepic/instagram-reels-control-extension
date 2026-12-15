@@ -21853,13 +21853,80 @@
       }
     );
   }
-  function HUD({ video, settings: settings2, actions, downloadState }) {
+  function HUD({
+    video,
+    image,
+    settings: settings2,
+    actions,
+    downloadState,
+    isHovered = false
+  }) {
+    if (!video && image) {
+      if (!settings2.hudEnabled) return null;
+      const label = downloadLabel(downloadState);
+      const isDownloading = downloadState.status === "loading";
+      return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "div",
+        {
+          className: "reels-post-download-wrap",
+          "data-hovered": isHovered ? "true" : "false",
+          onClick: (event) => event.stopPropagation(),
+          onDoubleClick: (event) => event.stopPropagation(),
+          onPointerDown: (event) => event.stopPropagation(),
+          children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "reels-download-btn reels-post-download-btn",
+              "data-download-state": downloadState.status,
+              disabled: isDownloading,
+              "aria-busy": isDownloading,
+              "aria-label": label,
+              title: label,
+              onPointerDown: (event) => {
+                event.stopPropagation();
+              },
+              onDoubleClick: (event) => {
+                event.stopPropagation();
+              },
+              onClick: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                actions.downloadReel();
+              },
+              children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DownloadIcon, { status: downloadState.status })
+            }
+          )
+        }
+      );
+    }
+    if (!video) return null;
+    return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+      VideoHUD,
+      {
+        video,
+        settings: settings2,
+        actions,
+        downloadState,
+        isHovered
+      }
+    );
+  }
+  function VideoHUD({
+    video,
+    settings: settings2,
+    actions,
+    downloadState,
+    isHovered
+  }) {
     const [currentTime, setCurrentTime] = (0, import_react.useState)(() => video.currentTime || 0);
     const [duration, setDuration] = (0, import_react.useState)(() => finiteDuration(video));
+    const [isPaused, setIsPaused] = (0, import_react.useState)(() => video.paused || video.ended);
     const [isSeeking, setIsSeeking] = (0, import_react.useState)(false);
     const [seekValue, setSeekValue] = (0, import_react.useState)(() => video.currentTime || 0);
     const seekTrackRef = (0, import_react.useRef)(null);
     const scrubCleanupRef = (0, import_react.useRef)(null);
+    const isCompact = video.getBoundingClientRect().width > 0 && video.getBoundingClientRect().width < 360;
     (0, import_react.useEffect)(() => {
       const syncTime = () => {
         if (!isSeeking) {
@@ -21869,13 +21936,20 @@
         }
       };
       const syncDuration = () => setDuration(finiteDuration(video));
+      const syncPlayState = () => setIsPaused(video.paused || video.ended);
       video.addEventListener("timeupdate", syncTime);
       video.addEventListener("durationchange", syncDuration);
       video.addEventListener("loadedmetadata", syncDuration);
+      video.addEventListener("play", syncPlayState);
+      video.addEventListener("pause", syncPlayState);
+      video.addEventListener("ended", syncPlayState);
       return () => {
         video.removeEventListener("timeupdate", syncTime);
         video.removeEventListener("durationchange", syncDuration);
         video.removeEventListener("loadedmetadata", syncDuration);
+        video.removeEventListener("play", syncPlayState);
+        video.removeEventListener("pause", syncPlayState);
+        video.removeEventListener("ended", syncPlayState);
       };
     }, [isSeeking, video]);
     (0, import_react.useEffect)(() => () => scrubCleanupRef.current?.(), []);
@@ -21931,12 +22005,30 @@
     return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
       "div",
       {
-        className: "reels-control-panel",
+        className: `reels-control-panel ${isCompact ? "is-compact" : ""}`,
+        "data-hovered": isHovered ? "true" : "false",
         style: { bottom: `${bottomOffset}px` },
         onClick: (event) => event.stopPropagation(),
         onDoubleClick: (event) => event.stopPropagation(),
         onPointerDown: (event) => event.stopPropagation(),
         children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "reels-seek-row", children: [
+          isCompact && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+            "button",
+            {
+              type: "button",
+              className: "reels-play-btn",
+              "aria-label": isPaused ? "Play video" : "Pause video",
+              title: isPaused ? "Play" : "Pause",
+              onPointerDown: (event) => event.stopPropagation(),
+              onDoubleClick: (event) => event.stopPropagation(),
+              onClick: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                actions.togglePlay();
+              },
+              children: isPaused ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M4.5 3.25v9.5l8-4.75-8-4.75z" }) }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", { viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", { d: "M4.25 3.25h2.5v9.5h-2.5v-9.5zm5 0h2.5v9.5h-2.5v-9.5z" }) })
+            }
+          ),
           /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "reels-time text-right", children: formatTime(displayedTime) }),
           /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(
             "div",
@@ -22142,12 +22234,14 @@
         parts.push(date.toISOString().slice(0, 10));
       }
     }
-    let stem = parts.length > 0 ? `ig_reel_${parts.join("_")}` : "instagram_reel";
+    const ext = input.extension ?? "mp4";
+    const prefix = ext === "mp4" ? "ig_reel_" : "ig_post_";
+    let stem = parts.length > 0 ? `${prefix}${parts.join("_")}` : "instagram_media";
     stem = stem.slice(0, 96).replace(/[\s._-]+$/g, "");
     if (!stem || WINDOWS_RESERVED_NAMES.has(stem.toLowerCase())) {
-      stem = "instagram_reel";
+      stem = "instagram_media";
     }
-    return `${stem}.mp4`;
+    return `${stem}.${ext}`;
   }
   function getXmlAttr(tagText, name) {
     const match = tagText.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i"));
@@ -22791,6 +22885,49 @@
     }
     throw new Error("No downloadable Reel video URL found");
   }
+  function inferImageExtension(url) {
+    try {
+      const pathname = new URL(url).pathname.toLowerCase();
+      if (pathname.endsWith(".png")) return "png";
+      if (pathname.endsWith(".webp")) return "webp";
+    } catch {
+    }
+    return "jpg";
+  }
+  async function downloadActivePostImage(img, signal) {
+    const imageUrl = img.currentSrc || img.src || "";
+    if (!isAllowedInstagramMediaUrl(imageUrl)) {
+      throw new Error("No downloadable Instagram image URL found");
+    }
+    const shortcode = extractShortcodeFromPath(window.location.pathname) ?? void 0;
+    const filename = sanitizeReelFilename({
+      shortcode,
+      extension: inferImageExtension(imageUrl)
+    });
+    const bgResult = await downloadViaBackground(imageUrl, filename);
+    if (bgResult.ok) {
+      return { filename };
+    }
+    if (bgResult.canceled) {
+      throw new Error("Download canceled");
+    }
+    const response = await fetch(imageUrl, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      referrerPolicy: "strict-origin-when-cross-origin",
+      signal
+    });
+    if (!response.ok) {
+      throw new Error(`Image download failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    if (blob.size === 0) {
+      throw new Error("Downloaded image file was empty");
+    }
+    triggerAnchorBlobDownload(blob, filename);
+    return { filename };
+  }
 
   // src/content/logic.ts
   function candidateScore(candidate) {
@@ -22976,6 +23113,10 @@
   var IDLE_DOWNLOAD_STATE = { status: "idle" };
   var nextVideoId = 1;
   var activeVideo = null;
+  var activeImage = null;
+  var hoveredVideo = null;
+  var hoveredImage = null;
+  var imageDownloadState = { status: "idle" };
   var settings = { ...DEFAULT_SETTINGS };
   var hudContainer = null;
   var reactRoot = null;
@@ -23035,20 +23176,72 @@
       centerDistance
     });
   }
+  function activeModalDialog() {
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"]')).filter((dialog) => {
+      const style = window.getComputedStyle(dialog);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      return dialog.querySelector("img, video") !== null;
+    });
+    return dialogs.length > 0 ? dialogs[dialogs.length - 1] : null;
+  }
+  function findActivePostImage() {
+    const modal = activeModalDialog();
+    if (hoveredImage?.isConnected && (!modal || modal.contains(hoveredImage))) {
+      return hoveredImage;
+    }
+    const path = window.location.pathname;
+    const root = modal ?? (path.startsWith("/p/") || path.startsWith("/stories/") ? document.querySelector("main, section") : null);
+    if (!root) return null;
+    let best = null;
+    let bestArea = 0;
+    for (const img of root.querySelectorAll("img")) {
+      if (!img.isConnected) continue;
+      const rect = img.getBoundingClientRect();
+      if (rect.width < 150 || rect.height < 150) continue;
+      const area = rect.width * rect.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = img;
+      }
+    }
+    return best;
+  }
   function selectActiveVideo() {
+    const modal = activeModalDialog();
+    if (hoveredVideo && hoveredVideo.isConnected && (!modal || modal.contains(hoveredVideo)) && measureVideo(hoveredVideo).intersectionRatio >= 0.12) {
+      activeImage = null;
+      setActiveVideo(hoveredVideo);
+      return;
+    }
+    if (!modal && window.location.pathname.startsWith("/explore")) {
+      const nextImage2 = hoveredImage?.isConnected ? hoveredImage : null;
+      const imageChanged2 = nextImage2 !== activeImage;
+      activeImage = nextImage2;
+      setActiveVideo(null);
+      if (imageChanged2) renderHud();
+      return;
+    }
     const candidates = Array.from(trackedVideos, (video) => {
       const metric = measureVideo(video);
       metrics.set(video, metric);
+      const allowedByModal = !modal || modal.contains(video);
       return {
         value: video,
-        connected: video.isConnected,
+        connected: video.isConnected && allowedByModal,
         intersectionRatio: metric.intersectionRatio,
         visibleArea: metric.visibleArea,
         centerDistance: metric.centerDistance,
         playing: !video.paused && !video.ended
       };
     });
-    setActiveVideo(selectActiveCandidate(candidates, activeVideo));
+    const nextVideo = selectActiveCandidate(candidates, activeVideo);
+    const nextImage = nextVideo ? null : findActivePostImage();
+    const imageChanged = nextImage !== activeImage;
+    activeImage = nextImage;
+    setActiveVideo(nextVideo);
+    if (!nextVideo && imageChanged) {
+      renderHud();
+    }
   }
   function schedulePosition() {
     if (positionFrame !== null || stopped) return;
@@ -23058,8 +23251,9 @@
     });
   }
   function positionHud() {
-    if (!activeVideo?.isConnected || !hudContainer) return;
-    const rect = activeVideo.getBoundingClientRect();
+    const targetElement = activeVideo?.isConnected ? activeVideo : activeImage?.isConnected ? activeImage : null;
+    if (!targetElement || !hudContainer) return;
+    const rect = targetElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       hudContainer.style.display = "none";
       return;
@@ -23106,6 +23300,8 @@
   }
   function usableActiveVideo(expected) {
     if (!activeVideo?.isConnected) return null;
+    const modal = activeModalDialog();
+    if (modal && !modal.contains(activeVideo)) return null;
     if (expected && activeVideo !== expected) return null;
     const metric = metrics.get(activeVideo) ?? measureVideo(activeVideo);
     return metric.intersectionRatio >= 0.12 ? activeVideo : null;
@@ -23229,34 +23425,93 @@
       activeDownloadVideos.delete(targetVideo);
     }
   }
+  async function downloadPostImage(img) {
+    if (!img.isConnected || stopped || imageDownloadState.status === "loading") return;
+    const controller = new AbortController();
+    activeDownloadControllers.add(controller);
+    imageDownloadState = { status: "loading" };
+    renderHud();
+    try {
+      await downloadActivePostImage(img, controller.signal);
+      if (stopped || controller.signal.aborted) return;
+      imageDownloadState = { status: "success" };
+      renderHud();
+      window.setTimeout(() => {
+        if (!stopped) {
+          imageDownloadState = { status: "idle" };
+          renderHud();
+        }
+      }, 1800);
+    } catch (error) {
+      if (stopped || controller.signal.aborted) return;
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      const message = error instanceof Error ? error.message : "Download failed";
+      warn("Post image download failed.", error);
+      imageDownloadState = { status: "error", error: message };
+      renderHud();
+      window.setTimeout(() => {
+        if (!stopped) {
+          imageDownloadState = { status: "idle" };
+          renderHud();
+        }
+      }, 2600);
+    } finally {
+      activeDownloadControllers.delete(controller);
+    }
+  }
   function hudActionsFor(video) {
     return {
       seekTo: (seconds) => seekVideo(video, seconds),
+      togglePlay: () => togglePlayback(video),
       downloadReel: () => {
         void downloadReel(video);
       }
     };
   }
   function renderHud() {
-    if (!activeVideo) {
+    if (!activeVideo && !activeImage) {
       reactRoot?.render(null);
       if (hudContainer) hudContainer.style.display = "none";
       return;
     }
     ensureHudRoot();
-    const video = activeVideo;
-    reactRoot?.render(
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-        HUD,
-        {
-          video,
-          settings,
-          actions: hudActionsFor(video),
-          downloadState: downloadStates.get(video) ?? IDLE_DOWNLOAD_STATE
-        },
-        videoId(video)
-      )
-    );
+    if (activeVideo) {
+      const video = activeVideo;
+      reactRoot?.render(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          HUD,
+          {
+            video,
+            settings,
+            actions: hudActionsFor(video),
+            downloadState: downloadStates.get(video) ?? IDLE_DOWNLOAD_STATE,
+            isHovered: hoveringVideo || hoveringHud
+          },
+          videoId(video)
+        )
+      );
+    } else if (activeImage) {
+      const image = activeImage;
+      reactRoot?.render(
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+          HUD,
+          {
+            image,
+            settings,
+            actions: {
+              seekTo: () => void 0,
+              togglePlay: () => void 0,
+              downloadReel: () => {
+                void downloadPostImage(image);
+              }
+            },
+            downloadState: imageDownloadState,
+            isHovered: hoveringHud || hoveredImage === image
+          },
+          `img-${image.currentSrc || image.src}`
+        )
+      );
+    }
     schedulePosition();
   }
   function clearAutoScrollTimer() {
@@ -23322,16 +23577,67 @@
   }
   function handleVideoEnter() {
     hoveringVideo = true;
+    renderHud();
   }
   function handleVideoLeave() {
     hoveringVideo = false;
+    renderHud();
     if (activeVideo?.ended) scheduleAutoScroll(activeVideo);
+  }
+  function handlePointerMove(event) {
+    const modal = activeModalDialog();
+    const path = window.location.pathname;
+    const allowVideoGridHover = !modal && (path.startsWith("/explore") || path === "/");
+    if (allowVideoGridHover) {
+      let hit = null;
+      for (const video of trackedVideos) {
+        if (!video.isConnected) continue;
+        const rect = video.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) {
+          hit = video;
+          break;
+        }
+      }
+      if (hit !== hoveredVideo) {
+        hoveredVideo = hit;
+        hoveringVideo = hit !== null;
+        selectActiveVideo();
+        return;
+      }
+    } else if (hoveredVideo !== null) {
+      hoveredVideo = null;
+      hoveringVideo = false;
+      selectActiveVideo();
+    }
+    if (!activeVideo) {
+      let imgHit = null;
+      const searchRoot = modal ?? (path.startsWith("/explore") || path === "/" || path.startsWith("/p/") || path.startsWith("/stories/") ? document : null);
+      if (searchRoot) {
+        for (const img of searchRoot.querySelectorAll("img")) {
+          if (!img.isConnected) continue;
+          const rect = img.getBoundingClientRect();
+          const isPfp = Boolean(img.closest("header")) && rect.width >= 60;
+          const isPostMedia = rect.width >= 150 && rect.height >= 150;
+          if (!isPfp && !isPostMedia) continue;
+          if (event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) {
+            imgHit = img;
+            break;
+          }
+        }
+      }
+      if (imgHit !== hoveredImage) {
+        hoveredImage = imgHit;
+        selectActiveVideo();
+      }
+    }
   }
   function handleHudEnter() {
     hoveringHud = true;
+    renderHud();
   }
   function handleHudLeave() {
     hoveringHud = false;
+    renderHud();
     if (activeVideo?.ended) scheduleAutoScroll(activeVideo);
   }
   function unbindActiveVideo(video) {
@@ -23410,7 +23716,7 @@
         }
       }
     }
-    if (videosChanged) selectActiveVideo();
+    if (videosChanged || activeModalDialog() !== null) selectActiveVideo();
   }
   function handleKeyDown(event) {
     if (!settings.hotkeysEnabled || event.repeat || event.ctrlKey || event.metaKey || event.altKey || isEditableTarget(event.target)) return;
@@ -23486,6 +23792,7 @@
     unsubscribeSettings();
     document.removeEventListener("keydown", handleKeyDown, true);
     document.removeEventListener("play", handlePlaying, true);
+    document.removeEventListener("pointermove", handlePointerMove, true);
     document.removeEventListener("visibilitychange", handleRouteOrVisibilityChange);
     window.removeEventListener("resize", handleViewportChange);
     window.removeEventListener("scroll", handleViewportChange, true);
@@ -23536,6 +23843,7 @@
     });
     document.addEventListener("keydown", handleKeyDown, true);
     document.addEventListener("play", handlePlaying, true);
+    document.addEventListener("pointermove", handlePointerMove, true);
     document.addEventListener("visibilitychange", handleRouteOrVisibilityChange);
     window.addEventListener("resize", handleViewportChange);
     window.addEventListener("scroll", handleViewportChange, true);

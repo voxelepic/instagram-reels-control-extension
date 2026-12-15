@@ -503,3 +503,58 @@ export async function downloadActiveReelVideo(
 
   throw new Error("No downloadable Reel video URL found");
 }
+
+function inferImageExtension(url: string): "jpg" | "png" | "webp" {
+  try {
+    const pathname = new URL(url).pathname.toLowerCase();
+    if (pathname.endsWith(".png")) return "png";
+    if (pathname.endsWith(".webp")) return "webp";
+  } catch {
+    // Ignore malformed URLs.
+  }
+  return "jpg";
+}
+
+/**
+ * Downloads the currently displayed post image (single post or active carousel slide).
+ */
+export async function downloadActivePostImage(
+  img: HTMLImageElement,
+  signal?: AbortSignal,
+): Promise<{ filename: string }> {
+  const imageUrl = img.currentSrc || img.src || "";
+  if (!isAllowedInstagramMediaUrl(imageUrl)) {
+    throw new Error("No downloadable Instagram image URL found");
+  }
+
+  const shortcode = extractShortcodeFromPath(window.location.pathname) ?? undefined;
+  const filename = sanitizeReelFilename({
+    shortcode,
+    extension: inferImageExtension(imageUrl),
+  });
+
+  const bgResult = await downloadViaBackground(imageUrl, filename);
+  if (bgResult.ok) {
+    return { filename };
+  }
+  if (bgResult.canceled) {
+    throw new Error("Download canceled");
+  }
+
+  const response = await fetch(imageUrl, {
+    method: "GET",
+    mode: "cors",
+    credentials: "omit",
+    referrerPolicy: "strict-origin-when-cross-origin",
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Image download failed (${response.status})`);
+  }
+  const blob = await response.blob();
+  if (blob.size === 0) {
+    throw new Error("Downloaded image file was empty");
+  }
+  triggerAnchorBlobDownload(blob, filename);
+  return { filename };
+}

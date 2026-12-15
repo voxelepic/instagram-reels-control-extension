@@ -9,13 +9,33 @@
   src: url("fonts/Tiny5-Regular.ttf") format("truetype");
 }
 
+.react-hud-container {
+  transition:
+    left 180ms cubic-bezier(0.22, 1.15, 0.36, 1),
+    top 180ms cubic-bezier(0.22, 1.15, 0.36, 1),
+    width 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .react-hud-container,
 .react-hud-container * {
   box-sizing: border-box;
 }
 
+@keyframes reels-hud-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scaleX(0.86) scaleY(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleX(1) scaleY(1);
+  }
+}
+
 .reels-control-panel {
   align-items: stretch;
+  animation: reels-hud-pop 200ms cubic-bezier(0.22, 1.12, 0.36, 1) both;
   background: rgba(18, 18, 20, 0.76);
   backdrop-filter: blur(10px) saturate(145%);
   border: 1px solid rgba(255, 255, 255, 0.13);
@@ -30,6 +50,48 @@
   /* Keep Instagram's native bottom-right sound toggle visible and clickable. */
   right: 72px;
   touch-action: manipulation;
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-hud-container,
+  .reels-control-panel {
+    animation: none;
+    transition: none;
+  }
+}
+
+.reels-control-panel.is-compact {
+  left: 8px;
+  padding: 5px 8px;
+  right: 8px;
+}
+
+.reels-play-btn {
+  align-items: center;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 22px;
+  justify-content: center;
+  padding: 0;
+  pointer-events: auto;
+  width: 22px;
+}
+
+.reels-play-btn svg {
+  height: 12px;
+  width: 12px;
+}
+
+.reels-play-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 .reels-seek-row {
@@ -129,6 +191,7 @@
   width: 24px;
 }
 
+.reels-control-panel[data-hovered="true"] .reels-download-btn,
 .reels-control-panel:hover .reels-download-btn,
 .reels-control-panel:focus-within .reels-download-btn,
 .reels-download-btn:not([data-download-state="idle"]) {
@@ -137,6 +200,33 @@
   max-width: 24px;
   opacity: 1;
   pointer-events: auto;
+}
+
+.reels-post-download-wrap {
+  bottom: 12px;
+  pointer-events: auto;
+  position: absolute;
+  right: 12px;
+}
+
+.reels-post-download-btn {
+  backdrop-filter: blur(10px) saturate(145%);
+  background: rgba(18, 18, 20, 0.76);
+  border-width: 1px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  height: 28px;
+  margin-left: 0;
+  max-width: 28px;
+  opacity: 0.72;
+  pointer-events: auto;
+  width: 28px;
+}
+
+.reels-post-download-wrap[data-hovered="true"] .reels-post-download-btn,
+.reels-post-download-btn:hover,
+.reels-post-download-btn:focus-visible,
+.reels-post-download-btn:not([data-download-state="idle"]) {
+  opacity: 1;
 }
 
 .reels-download-btn:hover:not(:disabled) {

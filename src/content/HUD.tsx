@@ -4,14 +4,17 @@ import type { ReelDownloadState } from "./downloader";
 
 export type HudActions = {
   seekTo: (seconds: number) => void;
+  togglePlay: () => void;
   downloadReel: () => void;
 };
 
 type HudProps = {
-  video: HTMLVideoElement;
+  video?: HTMLVideoElement | null;
+  image?: HTMLImageElement | null;
   settings: ExtensionSettings;
   actions: HudActions;
   downloadState: ReelDownloadState;
+  isHovered?: boolean;
 };
 
 function finiteDuration(video: HTMLVideoElement) {
@@ -126,13 +129,85 @@ function DownloadIcon({ status }: { status: ReelDownloadState["status"] }) {
   );
 }
 
-export default function HUD({ video, settings, actions, downloadState }: HudProps) {
+export default function HUD({
+  video,
+  image,
+  settings,
+  actions,
+  downloadState,
+  isHovered = false,
+}: HudProps) {
+  if (!video && image) {
+    if (!settings.hudEnabled) return null;
+    const label = downloadLabel(downloadState);
+    const isDownloading = downloadState.status === "loading";
+    return (
+      <div
+        className="reels-post-download-wrap"
+        data-hovered={isHovered ? "true" : "false"}
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="reels-download-btn reels-post-download-btn"
+          data-download-state={downloadState.status}
+          disabled={isDownloading}
+          aria-busy={isDownloading}
+          aria-label={label}
+          title={label}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+          }}
+          onDoubleClick={(event) => {
+            event.stopPropagation();
+          }}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            actions.downloadReel();
+          }}
+        >
+          <DownloadIcon status={downloadState.status} />
+        </button>
+      </div>
+    );
+  }
+
+  if (!video) return null;
+  return (
+    <VideoHUD
+      video={video}
+      settings={settings}
+      actions={actions}
+      downloadState={downloadState}
+      isHovered={isHovered}
+    />
+  );
+}
+
+function VideoHUD({
+  video,
+  settings,
+  actions,
+  downloadState,
+  isHovered,
+}: {
+  video: HTMLVideoElement;
+  settings: ExtensionSettings;
+  actions: HudActions;
+  downloadState: ReelDownloadState;
+  isHovered: boolean;
+}) {
   const [currentTime, setCurrentTime] = useState(() => video.currentTime || 0);
   const [duration, setDuration] = useState(() => finiteDuration(video));
+  const [isPaused, setIsPaused] = useState(() => video.paused || video.ended);
   const [isSeeking, setIsSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(() => video.currentTime || 0);
   const seekTrackRef = useRef<HTMLDivElement>(null);
   const scrubCleanupRef = useRef<(() => void) | null>(null);
+  const isCompact = video.getBoundingClientRect().width > 0 && video.getBoundingClientRect().width < 360;
 
   useEffect(() => {
     const syncTime = () => {
@@ -143,15 +218,22 @@ export default function HUD({ video, settings, actions, downloadState }: HudProp
       }
     };
     const syncDuration = () => setDuration(finiteDuration(video));
+    const syncPlayState = () => setIsPaused(video.paused || video.ended);
 
     video.addEventListener("timeupdate", syncTime);
     video.addEventListener("durationchange", syncDuration);
     video.addEventListener("loadedmetadata", syncDuration);
+    video.addEventListener("play", syncPlayState);
+    video.addEventListener("pause", syncPlayState);
+    video.addEventListener("ended", syncPlayState);
 
     return () => {
       video.removeEventListener("timeupdate", syncTime);
       video.removeEventListener("durationchange", syncDuration);
       video.removeEventListener("loadedmetadata", syncDuration);
+      video.removeEventListener("play", syncPlayState);
+      video.removeEventListener("pause", syncPlayState);
+      video.removeEventListener("ended", syncPlayState);
     };
   }, [isSeeking, video]);
 
@@ -216,13 +298,39 @@ export default function HUD({ video, settings, actions, downloadState }: HudProp
 
   return (
     <div
-      className="reels-control-panel"
+      className={`reels-control-panel ${isCompact ? "is-compact" : ""}`}
+      data-hovered={isHovered ? "true" : "false"}
       style={{ bottom: `${bottomOffset}px` }}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="reels-seek-row">
+        {isCompact && (
+          <button
+            type="button"
+            className="reels-play-btn"
+            aria-label={isPaused ? "Play video" : "Pause video"}
+            title={isPaused ? "Play" : "Pause"}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              actions.togglePlay();
+            }}
+          >
+            {isPaused ? (
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4.5 3.25v9.5l8-4.75-8-4.75z" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <path d="M4.25 3.25h2.5v9.5h-2.5v-9.5zm5 0h2.5v9.5h-2.5v-9.5z" />
+              </svg>
+            )}
+          </button>
+        )}
         <span className="reels-time text-right">{formatTime(displayedTime)}</span>
         <div
           ref={seekTrackRef}

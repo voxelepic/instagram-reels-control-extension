@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    "releases/**",
     "public/content.js",
     "public/content.css",
     "public/page-bridge.js",

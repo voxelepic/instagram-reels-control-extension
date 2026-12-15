@@ -48,7 +48,9 @@ function isAllowedInstagramMediaUrl(rawUrl) {
 
 function sanitizeReelFilename(rawFilename) {
   const baseInput = typeof rawFilename === 'string' ? rawFilename.split(/[\\/]/).pop() || '' : '';
-  const withoutExt = baseInput.replace(/\.mp4$/i, '');
+  const extMatch = baseInput.match(/\.(mp4|jpg|jpeg|png|webp)$/i);
+  const ext = extMatch ? extMatch[1].toLowerCase().replace('jpeg', 'jpg') : 'mp4';
+  const withoutExt = baseInput.replace(/\.(mp4|jpg|jpeg|png|webp)$/i, '');
   const cleaned = withoutExt
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/[<>:"/\\|?*]+/g, '_')
@@ -58,7 +60,7 @@ function sanitizeReelFilename(rawFilename) {
   const safeStem = !cleaned || WINDOWS_RESERVED_NAMES.has(cleaned.toLowerCase())
     ? 'instagram_reel'
     : cleaned;
-  return `${safeStem}.mp4`;
+  return `${safeStem}.${ext}`;
 }
 
 function reportRuntimeError(context) {

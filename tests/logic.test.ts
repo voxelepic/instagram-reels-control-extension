@@ -162,8 +162,8 @@ test("filename sanitization blocks path traversal and reserved Windows names", (
   });
   assert.equal(sanitized, "ig_reel_evil_user_Chunk8-jurw_2023-11-14.mp4");
   assert.equal(sanitized.includes(".."), false);
-  assert.equal(sanitizeReelFilename({ username: "CON", shortcode: "" }), "instagram_reel.mp4");
-  assert.equal(sanitizeReelFilename({}), "instagram_reel.mp4");
+  assert.equal(sanitizeReelFilename({ username: "CON", shortcode: "" }), "instagram_media.mp4");
+  assert.equal(sanitizeReelFilename({}), "instagram_media.mp4");
 });
 
 test("candidate selection picks highest-resolution MP4 and enforces audio availability", () => {

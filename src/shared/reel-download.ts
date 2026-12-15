@@ -228,13 +228,14 @@ function sanitizeSegment(value: string | undefined, maxLength: number): string {
 }
 
 /**
- * Builds a deterministic, filesystem-safe MP4 filename without path traversal.
+ * Builds a deterministic, filesystem-safe media filename without path traversal.
  */
 export function sanitizeReelFilename(input: {
   username?: string;
   shortcode?: string;
   mediaId?: string;
   takenAt?: number;
+  extension?: "mp4" | "jpg" | "png" | "webp";
 }): string {
   const userPart = sanitizeSegment(input.username, 32);
   const idPart =
@@ -254,12 +255,14 @@ export function sanitizeReelFilename(input: {
     }
   }
 
-  let stem = parts.length > 0 ? `ig_reel_${parts.join("_")}` : "instagram_reel";
+  const ext = input.extension ?? "mp4";
+  const prefix = ext === "mp4" ? "ig_reel_" : "ig_post_";
+  let stem = parts.length > 0 ? `${prefix}${parts.join("_")}` : "instagram_media";
   stem = stem.slice(0, 96).replace(/[\s._-]+$/g, "");
   if (!stem || WINDOWS_RESERVED_NAMES.has(stem.toLowerCase())) {
-    stem = "instagram_reel";
+    stem = "instagram_media";
   }
-  return `${stem}.mp4`;
+  return `${stem}.${ext}`;
 }
 
 function getXmlAttr(tagText: string, name: string): string {
