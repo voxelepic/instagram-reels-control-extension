@@ -23349,11 +23349,12 @@
     if (!targetElement || !hudContainer) return;
     const rect = targetElement.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
-      hudContainer.style.display = "none";
+      hudContainer.style.visibility = "hidden";
       return;
     }
     Object.assign(hudContainer.style, {
       display: "block",
+      visibility: "visible",
       left: `${rect.left}px`,
       top: `${rect.top}px`,
       width: `${rect.width}px`,
@@ -23573,7 +23574,7 @@
   function renderHud() {
     if (!activeVideo && !activeImage) {
       reactRoot?.render(null);
-      if (hudContainer) hudContainer.style.display = "none";
+      if (hudContainer) hudContainer.style.visibility = "hidden";
       return;
     }
     ensureHudRoot();
