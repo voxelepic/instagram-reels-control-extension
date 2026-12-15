@@ -141,10 +141,12 @@ export default function HUD({
     if (!settings.hudEnabled) return null;
     const label = downloadLabel(downloadState);
     const isDownloading = downloadState.status === "loading";
+    const isStory = window.location.pathname.startsWith("/stories/");
     return (
       <div
         className="reels-post-download-wrap"
         data-hovered={isHovered ? "true" : "false"}
+        style={isStory ? { bottom: "68px" } : undefined}
         onClick={(event) => event.stopPropagation()}
         onDoubleClick={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
@@ -244,7 +246,8 @@ function VideoHUD({
   const seekLimit = duration > 0 ? duration : 1;
   const displayedTime = isSeeking ? seekValue : currentTime;
   const seekProgress = Math.min(100, Math.max(0, (displayedTime / seekLimit) * 100));
-  const bottomOffset = settings.useNativeControls ? 54 : 10;
+  const isStory = window.location.pathname.startsWith("/stories/");
+  const bottomOffset = isStory ? 68 : settings.useNativeControls ? 54 : 10;
 
   const stopNativeEvent = (event: Event) => {
     event.preventDefault();

@@ -21865,11 +21865,13 @@
       if (!settings2.hudEnabled) return null;
       const label = downloadLabel(downloadState);
       const isDownloading = downloadState.status === "loading";
+      const isStory = window.location.pathname.startsWith("/stories/");
       return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
         "div",
         {
           className: "reels-post-download-wrap",
           "data-hovered": isHovered ? "true" : "false",
+          style: isStory ? { bottom: "68px" } : void 0,
           onClick: (event) => event.stopPropagation(),
           onDoubleClick: (event) => event.stopPropagation(),
           onPointerDown: (event) => event.stopPropagation(),
@@ -21957,7 +21959,8 @@
     const seekLimit = duration > 0 ? duration : 1;
     const displayedTime = isSeeking ? seekValue : currentTime;
     const seekProgress = Math.min(100, Math.max(0, displayedTime / seekLimit * 100));
-    const bottomOffset = settings2.useNativeControls ? 54 : 10;
+    const isStory = window.location.pathname.startsWith("/stories/");
+    const bottomOffset = isStory ? 68 : settings2.useNativeControls ? 54 : 10;
     const stopNativeEvent = (event) => {
       event.preventDefault();
       event.stopPropagation();
