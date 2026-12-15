@@ -644,12 +644,28 @@ function handlePointerMove(event: PointerEvent) {
       hoveredVideo = hit;
       hoveringVideo = hit !== null;
       selectActiveVideo();
+      renderHud();
       return;
     }
   } else if (hoveredVideo !== null) {
     hoveredVideo = null;
     hoveringVideo = false;
     selectActiveVideo();
+  }
+
+  if (activeVideo?.isConnected) {
+    const rect = activeVideo.getBoundingClientRect();
+    const inside =
+      rect.width > 0 &&
+      rect.height > 0 &&
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom;
+    if (inside !== hoveringVideo) {
+      hoveringVideo = inside;
+      renderHud();
+    }
   }
 
   if (!activeVideo) {
