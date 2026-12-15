@@ -389,11 +389,11 @@ export function sanitizeDownloadSubpath(rawPath: string | undefined): string {
 
 /**
  * Builds a relative Chrome download path:
- * <downloadPath>/<video|img>/<post_shortcode?>/<filename>
+ * <downloadPath>/<reels|posts|stories|pfp|video|img>/<post_shortcode?>/<filename>
  */
 export function buildDownloadRelativePath(options: {
   filename: string;
-  mediaType: "video" | "img";
+  mediaType: "video" | "img" | "reels" | "posts" | "stories" | "pfp";
   downloadPath?: string;
   separateByType?: boolean;
   postFolder?: string;

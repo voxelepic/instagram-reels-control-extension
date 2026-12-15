@@ -202,6 +202,23 @@ function selectActiveVideo() {
   if (!nextVideo && imageChanged) {
     renderHud();
   }
+
+  // Pause background Explore feed miniplayers when a modal or Reel/post viewer is open.
+  const path = window.location.pathname;
+  const inViewer = Boolean(modal) || path.startsWith("/reels/") || path.startsWith("/reel/") || path.startsWith("/p/");
+  if (inViewer) {
+    for (const video of trackedVideos) {
+      if (!video.isConnected || video === nextVideo) continue;
+      if (modal && modal.contains(video)) continue;
+      if (!video.paused) {
+        try {
+          video.pause();
+        } catch {
+          // Ignore media pause errors.
+        }
+      }
+    }
+  }
 }
 
 function schedulePosition() {

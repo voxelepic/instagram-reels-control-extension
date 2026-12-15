@@ -190,7 +190,7 @@ export default function Popup() {
         <div className="flex justify-between items-center">
           <div>
             <div className="text-sm font-semibold">Separate Folders</div>
-            <div className="text-[10px] text-zinc-400">Split video/ and img/</div>
+            <div className="text-[10px] text-zinc-400">Split reels/, posts/, stories/, pfp/</div>
           </div>
           <Switch
             disabled={!ready}

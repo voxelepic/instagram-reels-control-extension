@@ -393,6 +393,19 @@ async function downloadViaSameOriginFetchFallback(
   triggerAnchorBlobDownload(blob, filename);
 }
 
+function inferVideoCategory(): "reels" | "stories" | "posts" {
+  const path = window.location.pathname;
+  if (path.startsWith("/stories/")) return "stories";
+  if (path.startsWith("/p/")) return "posts";
+  return "reels";
+}
+
+function inferImageCategory(img: HTMLImageElement): "stories" | "pfp" | "posts" {
+  const path = window.location.pathname;
+  if (path.startsWith("/stories/")) return "stories";
+  if (img.closest("header")) return "pfp";
+  return "posts";
+}
 export type DownloadOptions = {
   quality?: DownloadQuality;
   downloadPath?: string;
@@ -467,7 +480,7 @@ export async function downloadActiveReelVideo(
     });
     const filename = buildDownloadRelativePath({
       filename: baseFilename,
-      mediaType: "video",
+      mediaType: inferVideoCategory(),
       downloadPath: options.downloadPath,
       separateByType: options.separateByType,
     });
@@ -562,7 +575,7 @@ export async function downloadActivePostImage(
     isMultiImagePost(img) && shortcode ? `post_${shortcode}` : undefined;
   const filename = buildDownloadRelativePath({
     filename: baseFilename,
-    mediaType: "img",
+    mediaType: inferImageCategory(img),
     downloadPath: options.downloadPath,
     separateByType: options.separateByType,
     postFolder,

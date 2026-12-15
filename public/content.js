@@ -22839,6 +22839,18 @@
     }
     triggerAnchorBlobDownload(blob, filename);
   }
+  function inferVideoCategory() {
+    const path = window.location.pathname;
+    if (path.startsWith("/stories/")) return "stories";
+    if (path.startsWith("/p/")) return "posts";
+    return "reels";
+  }
+  function inferImageCategory(img) {
+    const path = window.location.pathname;
+    if (path.startsWith("/stories/")) return "stories";
+    if (img.closest("header")) return "pfp";
+    return "posts";
+  }
   async function downloadActiveReelVideo(video, signal, options = {}) {
     const initialSrc = video.currentSrc || video.src || "";
     const initialPoster = video.poster || "";
@@ -22886,7 +22898,7 @@
       });
       const filename = buildDownloadRelativePath({
         filename: baseFilename,
-        mediaType: "video",
+        mediaType: inferVideoCategory(),
         downloadPath: options.downloadPath,
         separateByType: options.separateByType
       });
@@ -22956,7 +22968,7 @@
     const postFolder = isMultiImagePost(img) && shortcode ? `post_${shortcode}` : void 0;
     const filename = buildDownloadRelativePath({
       filename: baseFilename,
-      mediaType: "img",
+      mediaType: inferImageCategory(img),
       downloadPath: options.downloadPath,
       separateByType: options.separateByType,
       postFolder
@@ -23309,6 +23321,20 @@
     setActiveVideo(nextVideo);
     if (!nextVideo && imageChanged) {
       renderHud();
+    }
+    const path = window.location.pathname;
+    const inViewer = Boolean(modal) || path.startsWith("/reels/") || path.startsWith("/reel/") || path.startsWith("/p/");
+    if (inViewer) {
+      for (const video of trackedVideos) {
+        if (!video.isConnected || video === nextVideo) continue;
+        if (modal && modal.contains(video)) continue;
+        if (!video.paused) {
+          try {
+            video.pause();
+          } catch {
+          }
+        }
+      }
     }
   }
   function schedulePosition() {
