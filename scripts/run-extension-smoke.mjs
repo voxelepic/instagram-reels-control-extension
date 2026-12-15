@@ -173,7 +173,7 @@ try {
   assert.ok(evaluation.result.value, `Popup evaluation failed: ${JSON.stringify(evaluation)}`);
   const popup = evaluation.result.value;
   assert.equal(popup.title, "Instagram Reels Control");
-  assert.equal(popup.switches, 4);
+  assert.equal(popup.switches, 5);
   assert.equal(popup.sliders, 2);
   assert.equal(popup.before, true);
   assert.equal(popup.after, false, "popup hydration/click did not persist to chrome.storage");

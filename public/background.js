@@ -47,7 +47,12 @@ function isAllowedInstagramMediaUrl(rawUrl) {
 }
 
 function sanitizeReelFilename(rawFilename) {
-  const baseInput = typeof rawFilename === 'string' ? rawFilename.split(/[\\/]/).pop() || '' : '';
+  const normalized = typeof rawFilename === 'string' ? rawFilename.replace(/\\+/g, '/') : '';
+  const segments = normalized
+    .split('/')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0 && s !== '.' && s !== '..');
+  const baseInput = segments.pop() || '';
   const extMatch = baseInput.match(/\.(mp4|jpg|jpeg|png|webp)$/i);
   const ext = extMatch ? extMatch[1].toLowerCase().replace('jpeg', 'jpg') : 'mp4';
   const withoutExt = baseInput.replace(/\.(mp4|jpg|jpeg|png|webp)$/i, '');
@@ -60,7 +65,16 @@ function sanitizeReelFilename(rawFilename) {
   const safeStem = !cleaned || WINDOWS_RESERVED_NAMES.has(cleaned.toLowerCase())
     ? 'instagram_reel'
     : cleaned;
-  return `${safeStem}.${ext}`;
+  const safeDirs = segments
+    .slice(0, 5)
+    .map((dir) =>
+      dir
+        .replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, '')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 40),
+    )
+    .filter((dir) => dir.length > 0 && !WINDOWS_RESERVED_NAMES.has(dir.toLowerCase()));
+  return safeDirs.length > 0 ? `${safeDirs.join('/')}/${safeStem}.${ext}` : `${safeStem}.${ext}`;
 }
 
 function reportRuntimeError(context) {

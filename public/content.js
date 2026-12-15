@@ -22313,15 +22313,46 @@
     const hasAudio = /(mp4a|opus|aac|ac-3|ec-3)/.test(codecs);
     return hasVideo && hasAudio;
   }
-  function selectBestReelMediaCandidate(record) {
+  function sanitizeDownloadSubpath(rawPath) {
+    if (typeof rawPath !== "string") return "";
+    return rawPath.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").replace(/\\+/g, "/").split("/").map((seg) => sanitizeSegment(seg, 32)).filter((seg) => seg.length > 0).slice(0, 4).join("/");
+  }
+  function buildDownloadRelativePath(options) {
+    const parts = [];
+    const base = sanitizeDownloadSubpath(options.downloadPath);
+    if (base) {
+      parts.push(base);
+      if (options.separateByType !== false) {
+        parts.push(options.mediaType);
+      }
+    }
+    const postSeg = sanitizeSegment(options.postFolder, 40);
+    if (postSeg) {
+      parts.push(postSeg);
+    }
+    parts.push(options.filename);
+    return parts.join("/");
+  }
+  function selectBestReelMediaCandidate(record, quality = "highest") {
     const hasAudio = record.hasAudio !== false;
     const validVersions = (record.videoVersions ?? []).filter(
       (version) => version && isAllowedInstagramMediaUrl(version.url)
     );
     if (validVersions.length > 0) {
-      const best = validVersions.reduce(
-        (currentBest, candidate) => scoreProgressiveCandidate(candidate) > scoreProgressiveCandidate(currentBest) ? candidate : currentBest
+      const sorted = [...validVersions].sort(
+        (a, b) => scoreProgressiveCandidate(b) - scoreProgressiveCandidate(a)
       );
+      let best = sorted[0];
+      if (quality === "compact") {
+        best = sorted[sorted.length - 1];
+      } else if (quality === "balanced") {
+        const mid = sorted.find((v) => {
+          const w = Number(v.width) || 0;
+          const h = Number(v.height) || 0;
+          return w > 0 && h > 0 && Math.min(w, h) <= 720;
+        });
+        best = mid ?? sorted[Math.min(1, sorted.length - 1)];
+      }
       return {
         url: best.url,
         width: Number(best.width) || 0,
@@ -22808,7 +22839,7 @@
     }
     triggerAnchorBlobDownload(blob, filename);
   }
-  async function downloadActiveReelVideo(video, signal) {
+  async function downloadActiveReelVideo(video, signal, options = {}) {
     const initialSrc = video.currentSrc || video.src || "";
     const initialPoster = video.poster || "";
     const initialShortcode = extractShortcodeFromDom(video);
@@ -22832,7 +22863,7 @@
       );
       if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     }
-    let selected = record ? selectBestReelMediaCandidate(record) : null;
+    let selected = record ? selectBestReelMediaCandidate(record, options.quality ?? "highest") : null;
     if (!selected && isAllowedInstagramMediaUrl(initialSrc)) {
       selected = {
         url: initialSrc,
@@ -22847,11 +22878,17 @@
       };
     }
     if (selected) {
-      const filename = sanitizeReelFilename({
+      const baseFilename = sanitizeReelFilename({
         username: selected.username,
         shortcode: selected.shortcode ?? shortcodeHint ?? void 0,
         mediaId: selected.mediaId ?? mediaIdHint ?? void 0,
         takenAt: selected.takenAt
+      });
+      const filename = buildDownloadRelativePath({
+        filename: baseFilename,
+        mediaType: "video",
+        downloadPath: options.downloadPath,
+        separateByType: options.separateByType
       });
       const bgResult = await downloadViaBackground(selected.url, filename);
       if (bgResult.ok) {
@@ -22897,15 +22934,32 @@
     }
     return "jpg";
   }
-  async function downloadActivePostImage(img, signal) {
+  function isMultiImagePost(img) {
+    const container = img.closest('[role="dialog"], article, main');
+    if (!container) return false;
+    if (img.closest("ul") && container.querySelectorAll("ul > li").length > 1) return true;
+    if (container.querySelector('button[aria-label="Next"], button[aria-label="Go Back"]')) {
+      return true;
+    }
+    return false;
+  }
+  async function downloadActivePostImage(img, signal, options = {}) {
     const imageUrl = img.currentSrc || img.src || "";
     if (!isAllowedInstagramMediaUrl(imageUrl)) {
       throw new Error("No downloadable Instagram image URL found");
     }
     const shortcode = extractShortcodeFromPath(window.location.pathname) ?? void 0;
-    const filename = sanitizeReelFilename({
+    const baseFilename = sanitizeReelFilename({
       shortcode,
       extension: inferImageExtension(imageUrl)
+    });
+    const postFolder = isMultiImagePost(img) && shortcode ? `post_${shortcode}` : void 0;
+    const filename = buildDownloadRelativePath({
+      filename: baseFilename,
+      mediaType: "img",
+      downloadPath: options.downloadPath,
+      separateByType: options.separateByType,
+      postFolder
     });
     const bgResult = await downloadViaBackground(imageUrl, filename);
     if (bgResult.ok) {
@@ -22975,15 +23029,20 @@
     useNativeControls: false,
     defaultSpeed: 1,
     defaultVolume: 0.8,
-    isMuted: false
+    isMuted: false,
+    downloadQuality: "highest",
+    downloadPath: "Instagram",
+    separateByType: true
   };
   var BOOLEAN_KEYS = [
     "autoScroll",
     "hudEnabled",
     "hotkeysEnabled",
     "useNativeControls",
-    "isMuted"
+    "isMuted",
+    "separateByType"
   ];
+  var QUALITY_VALUES = /* @__PURE__ */ new Set(["highest", "balanced", "compact"]);
   function clamp(value, minimum, maximum) {
     return Math.min(maximum, Math.max(minimum, value));
   }
@@ -23000,6 +23059,12 @@
     }
     if (typeof candidate.defaultVolume === "number" && Number.isFinite(candidate.defaultVolume)) {
       normalized.defaultVolume = clamp(candidate.defaultVolume, 0, 1);
+    }
+    if (typeof candidate.downloadQuality === "string" && QUALITY_VALUES.has(candidate.downloadQuality)) {
+      normalized.downloadQuality = candidate.downloadQuality;
+    }
+    if (typeof candidate.downloadPath === "string") {
+      normalized.downloadPath = candidate.downloadPath.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").replace(/\\+/g, "/").split("/").map((seg) => seg.trim().replace(/^\.+|\.+$/g, "")).filter((seg) => seg.length > 0 && seg !== "." && seg !== "..").slice(0, 4).join("/").slice(0, 80);
     }
     return normalized;
   }
@@ -23412,7 +23477,11 @@
     activeDownloadControllers.add(controller);
     setVideoDownloadState(targetVideo, { status: "loading" });
     try {
-      await downloadActiveReelVideo(targetVideo, controller.signal);
+      await downloadActiveReelVideo(targetVideo, controller.signal, {
+        quality: settings.downloadQuality,
+        downloadPath: settings.downloadPath,
+        separateByType: settings.separateByType
+      });
       if (stopped || controller.signal.aborted) return;
       setVideoDownloadState(targetVideo, { status: "success" });
       scheduleDownloadStateReset(targetVideo, 1800);
@@ -23435,7 +23504,11 @@
     imageDownloadState = { status: "loading" };
     renderHud();
     try {
-      await downloadActivePostImage(img, controller.signal);
+      await downloadActivePostImage(img, controller.signal, {
+        quality: settings.downloadQuality,
+        downloadPath: settings.downloadPath,
+        separateByType: settings.separateByType
+      });
       if (stopped || controller.signal.aborted) return;
       imageDownloadState = { status: "success" };
       renderHud();

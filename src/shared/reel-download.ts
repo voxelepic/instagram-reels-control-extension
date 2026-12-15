@@ -373,11 +373,54 @@ function hasBothVideoAndAudioCodecs(codecs: string): boolean {
 }
 
 /**
+ * Sanitizes a relative download subfolder path (no traversal, no drive letters).
+ */
+export function sanitizeDownloadSubpath(rawPath: string | undefined): string {
+  if (typeof rawPath !== "string") return "";
+  return rawPath
+    .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "")
+    .replace(/\\+/g, "/")
+    .split("/")
+    .map((seg) => sanitizeSegment(seg, 32))
+    .filter((seg) => seg.length > 0)
+    .slice(0, 4)
+    .join("/");
+}
+
+/**
+ * Builds a relative Chrome download path:
+ * <downloadPath>/<video|img>/<post_shortcode?>/<filename>
+ */
+export function buildDownloadRelativePath(options: {
+  filename: string;
+  mediaType: "video" | "img";
+  downloadPath?: string;
+  separateByType?: boolean;
+  postFolder?: string;
+}): string {
+  const parts: string[] = [];
+  const base = sanitizeDownloadSubpath(options.downloadPath);
+  if (base) {
+    parts.push(base);
+    if (options.separateByType !== false) {
+      parts.push(options.mediaType);
+    }
+  }
+  const postSeg = sanitizeSegment(options.postFolder, 40);
+  if (postSeg) {
+    parts.push(postSeg);
+  }
+  parts.push(options.filename);
+  return parts.join("/");
+}
+
+/**
  * Selects the best practical MP4 URL with audio from a Reel record.
  * Rejects unvalidated hosts and refuses video-only DASH streams when audio is expected.
  */
 export function selectBestReelMediaCandidate(
   record: RawReelMediaRecord,
+  quality: "highest" | "balanced" | "compact" = "highest",
 ): SelectedReelMedia | null {
   const hasAudio = record.hasAudio !== false;
 
@@ -386,11 +429,20 @@ export function selectBestReelMediaCandidate(
   );
 
   if (validVersions.length > 0) {
-    const best = validVersions.reduce((currentBest, candidate) =>
-      scoreProgressiveCandidate(candidate) > scoreProgressiveCandidate(currentBest)
-        ? candidate
-        : currentBest,
+    const sorted = [...validVersions].sort(
+      (a, b) => scoreProgressiveCandidate(b) - scoreProgressiveCandidate(a),
     );
+    let best = sorted[0];
+    if (quality === "compact") {
+      best = sorted[sorted.length - 1];
+    } else if (quality === "balanced") {
+      const mid = sorted.find((v) => {
+        const w = Number(v.width) || 0;
+        const h = Number(v.height) || 0;
+        return w > 0 && h > 0 && Math.min(w, h) <= 720;
+      });
+      best = mid ?? sorted[Math.min(1, sorted.length - 1)];
+    }
     return {
       url: best.url,
       width: Number(best.width) || 0,

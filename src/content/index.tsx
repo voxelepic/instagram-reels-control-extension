@@ -395,7 +395,11 @@ async function downloadReel(video: HTMLVideoElement) {
   setVideoDownloadState(targetVideo, { status: "loading" });
 
   try {
-    await downloadActiveReelVideo(targetVideo, controller.signal);
+    await downloadActiveReelVideo(targetVideo, controller.signal, {
+      quality: settings.downloadQuality,
+      downloadPath: settings.downloadPath,
+      separateByType: settings.separateByType,
+    });
     if (stopped || controller.signal.aborted) return;
     setVideoDownloadState(targetVideo, { status: "success" });
     scheduleDownloadStateReset(targetVideo, 1800);
@@ -419,7 +423,11 @@ async function downloadPostImage(img: HTMLImageElement) {
   imageDownloadState = { status: "loading" };
   renderHud();
   try {
-    await downloadActivePostImage(img, controller.signal);
+    await downloadActivePostImage(img, controller.signal, {
+      quality: settings.downloadQuality,
+      downloadPath: settings.downloadPath,
+      separateByType: settings.separateByType,
+    });
     if (stopped || controller.signal.aborted) return;
     imageDownloadState = { status: "success" };
     renderHud();

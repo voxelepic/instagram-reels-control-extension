@@ -1,4 +1,5 @@
 import {
+  buildDownloadRelativePath,
   extractPosterIdentity,
   extractShortcodeFromPath,
   isAllowedInstagramMediaUrl,
@@ -9,6 +10,7 @@ import {
   type RawReelMediaRecord,
   type SelectedReelMedia,
 } from "../shared/reel-download";
+import type { DownloadQuality } from "../shared/settings";
 import {
   extractReelRecordsFromHtml,
   extractReelRecordsFromPayload,
@@ -391,6 +393,12 @@ async function downloadViaSameOriginFetchFallback(
   triggerAnchorBlobDownload(blob, filename);
 }
 
+export type DownloadOptions = {
+  quality?: DownloadQuality;
+  downloadPath?: string;
+  separateByType?: boolean;
+};
+
 /**
  * Resolves and downloads the active Reel bound to the provided HTMLVideoElement.
  * Captures element-local hints immediately so rapid scrolling cannot target another Reel.
@@ -398,6 +406,7 @@ async function downloadViaSameOriginFetchFallback(
 export async function downloadActiveReelVideo(
   video: HTMLVideoElement,
   signal?: AbortSignal,
+  options: DownloadOptions = {},
 ): Promise<{ filename: string; media: SelectedReelMedia | null }> {
   const initialSrc = video.currentSrc || video.src || "";
   const initialPoster = video.poster || "";
@@ -432,7 +441,7 @@ export async function downloadActiveReelVideo(
   }
 
   let selected: SelectedReelMedia | null = record
-    ? selectBestReelMediaCandidate(record)
+    ? selectBestReelMediaCandidate(record, options.quality ?? "highest")
     : null;
 
   if (!selected && isAllowedInstagramMediaUrl(initialSrc)) {
@@ -450,11 +459,17 @@ export async function downloadActiveReelVideo(
   }
 
   if (selected) {
-    const filename = sanitizeReelFilename({
+    const baseFilename = sanitizeReelFilename({
       username: selected.username,
       shortcode: selected.shortcode ?? shortcodeHint ?? undefined,
       mediaId: selected.mediaId ?? mediaIdHint ?? undefined,
       takenAt: selected.takenAt,
+    });
+    const filename = buildDownloadRelativePath({
+      filename: baseFilename,
+      mediaType: "video",
+      downloadPath: options.downloadPath,
+      separateByType: options.separateByType,
     });
 
     const bgResult = await downloadViaBackground(selected.url, filename);
@@ -515,12 +530,23 @@ function inferImageExtension(url: string): "jpg" | "png" | "webp" {
   return "jpg";
 }
 
+function isMultiImagePost(img: HTMLImageElement): boolean {
+  const container = img.closest('[role="dialog"], article, main');
+  if (!container) return false;
+  if (img.closest("ul") && container.querySelectorAll("ul > li").length > 1) return true;
+  if (container.querySelector('button[aria-label="Next"], button[aria-label="Go Back"]')) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Downloads the currently displayed post image (single post or active carousel slide).
  */
 export async function downloadActivePostImage(
   img: HTMLImageElement,
   signal?: AbortSignal,
+  options: DownloadOptions = {},
 ): Promise<{ filename: string }> {
   const imageUrl = img.currentSrc || img.src || "";
   if (!isAllowedInstagramMediaUrl(imageUrl)) {
@@ -528,9 +554,18 @@ export async function downloadActivePostImage(
   }
 
   const shortcode = extractShortcodeFromPath(window.location.pathname) ?? undefined;
-  const filename = sanitizeReelFilename({
+  const baseFilename = sanitizeReelFilename({
     shortcode,
     extension: inferImageExtension(imageUrl),
+  });
+  const postFolder =
+    isMultiImagePost(img) && shortcode ? `post_${shortcode}` : undefined;
+  const filename = buildDownloadRelativePath({
+    filename: baseFilename,
+    mediaType: "img",
+    downloadPath: options.downloadPath,
+    separateByType: options.separateByType,
+    postFolder,
   });
 
   const bgResult = await downloadViaBackground(imageUrl, filename);

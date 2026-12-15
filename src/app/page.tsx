@@ -4,6 +4,7 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import {
   DEFAULT_SETTINGS,
+  type DownloadQuality,
   type ExtensionSettings,
 } from "@/shared/settings";
 import {
@@ -137,6 +138,67 @@ export default function Popup() {
           Settings could not be saved. Reload the extension popup and try again.
         </p>
       )}
+
+      <section className="bg-zinc-900/50 border border-zinc-800 rounded-xl p-3 flex flex-col gap-3">
+        <h2 className="text-[10px] font-bold text-pink-500 uppercase tracking-widest mb-1">Downloads</h2>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="text-sm font-semibold">Video Quality</div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {([
+              ["highest", "Best"],
+              ["balanced", "720p"],
+              ["compact", "Compact"],
+            ] as Array<[DownloadQuality, string]>).map(([value, label]) => {
+              const active = settings.downloadQuality === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  disabled={!ready}
+                  onClick={() => saveSetting("downloadQuality", value)}
+                  className={`rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
+                    active
+                      ? "border-pink-500 bg-pink-500/20 text-pink-300"
+                      : "border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <div className="flex justify-between items-center">
+            <label htmlFor="download-path-input" className="text-sm font-semibold">Download Subfolder</label>
+            <span className="text-[10px] text-zinc-500">Inside Downloads</span>
+          </div>
+          <input
+            id="download-path-input"
+            type="text"
+            disabled={!ready}
+            value={settings.downloadPath}
+            placeholder="Instagram (leave empty for root)"
+            onChange={(e) => setLocalSetting("downloadPath", e.target.value)}
+            onBlur={(e) => saveSetting("downloadPath", e.target.value)}
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950/80 px-2.5 py-1.5 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-pink-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex justify-between items-center">
+          <div>
+            <div className="text-sm font-semibold">Separate Folders</div>
+            <div className="text-[10px] text-zinc-400">Split video/ and img/</div>
+          </div>
+          <Switch
+            disabled={!ready}
+            checked={settings.separateByType}
+            onCheckedChange={(value) => saveSetting("separateByType", value)}
+          />
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+export type DownloadQuality = "highest" | "balanced" | "compact";
+
 export const DEFAULT_SETTINGS = {
   autoScroll: true,
   hudEnabled: true,
@@ -6,6 +8,9 @@ export const DEFAULT_SETTINGS = {
   defaultSpeed: 1,
   defaultVolume: 0.8,
   isMuted: false,
+  downloadQuality: "highest" as DownloadQuality,
+  downloadPath: "Instagram",
+  separateByType: true,
 } as const;
 
 export type ExtensionSettings = {
@@ -16,6 +21,9 @@ export type ExtensionSettings = {
   defaultSpeed: number;
   defaultVolume: number;
   isMuted: boolean;
+  downloadQuality: DownloadQuality;
+  downloadPath: string;
+  separateByType: boolean;
 };
 
 export type SettingsPatch = Partial<ExtensionSettings>;
@@ -26,7 +34,10 @@ const BOOLEAN_KEYS = [
   "hotkeysEnabled",
   "useNativeControls",
   "isMuted",
+  "separateByType",
 ] as const;
+
+const QUALITY_VALUES = new Set<DownloadQuality>(["highest", "balanced", "compact"]);
 
 export function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
@@ -50,6 +61,25 @@ export function normalizeSettings(
 
   if (typeof candidate.defaultVolume === "number" && Number.isFinite(candidate.defaultVolume)) {
     normalized.defaultVolume = clamp(candidate.defaultVolume, 0, 1);
+  }
+
+  if (
+    typeof candidate.downloadQuality === "string" &&
+    QUALITY_VALUES.has(candidate.downloadQuality as DownloadQuality)
+  ) {
+    normalized.downloadQuality = candidate.downloadQuality as DownloadQuality;
+  }
+
+  if (typeof candidate.downloadPath === "string") {
+    normalized.downloadPath = candidate.downloadPath
+      .replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "")
+      .replace(/\\+/g, "/")
+      .split("/")
+      .map((seg) => seg.trim().replace(/^\.+|\.+$/g, ""))
+      .filter((seg) => seg.length > 0 && seg !== "." && seg !== "..")
+      .slice(0, 4)
+      .join("/")
+      .slice(0, 80);
   }
 
   return normalized;
